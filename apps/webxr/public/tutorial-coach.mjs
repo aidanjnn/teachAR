@@ -38,7 +38,7 @@ function writeMap(storage,map){try{storage?.setItem(GUIDE_MAP_KEY,JSON.stringify
  * it is loaded lazily from /vendor/trail-coach.js unless injected, so tests never touch the network or a microphone.
  */
 export function createTutorCoach({runtime=null,fetchImpl=(input,init)=>fetch(input,init),storage=globalThis.localStorage,audioSink=null,tell=()=>{},continuous=false,actionContext,onAction,getUserMedia}={}){
-  let api=null,loaded=runtime,attemptId=null,epoch=0,currentStep=null,captionAt=0,startGeneration=0,captionStreaming=false;
+  let api=null,loaded=runtime,attemptId=null,epoch=0,currentStep=null,captionAt=0,startGeneration=0,captionStreaming=false,stepIds=null;
   const state={mode:'idle',listenRequested:false,pairing:'unknown',role:null,grounded:false,reason:null,error:null,caption:'',tutorialId:null,tutorialRevision:null};
   const stateHandlers=new Set(),captionHandlers=new Set();
   const snapshot=()=>({...state});
@@ -49,7 +49,7 @@ export function createTutorCoach({runtime=null,fetchImpl=(input,init)=>fetch(inp
     const text=String(entry.delta||''),now=Date.now();
     if(entry.role==='coach'){const continues=captionStreaming&&!entry.source&&now-captionAt<CAPTION_GAP_MS;state.caption=continues?state.caption+text:text;captionStreaming=!entry.source;captionAt=now;}
     // The learner's words trail their speech: a straggler within a second of a coach delta does not split the answer; a later question does.
-    else if(now-captionAt>=LEARNER_TURN_MS)captionStreaming=false;
+    else if(now-captionAt>=LEARNER_TURN_MS)captionStreaming=false,stepIds=null;
     for(const h of captionHandlers)h(entry);
   };
   async function load(){
@@ -113,7 +113,7 @@ export function createTutorCoach({runtime=null,fetchImpl=(input,init)=>fetch(inp
     const stepId=tutorial.steps.some(s=>s.id===currentStep.id)?currentStep.id:step.id;
     const context=coachContextFor(tutorial,guide,{runId:uuid(),attemptId,stepId,epoch});
     const created=rt.createCoach({context,fetchImpl,continuous,actionContext,onAction,getUserMedia,...(audioSink?{audioSink}:{})});
-    api=created;
+    api=created;stepIds=new Set(tutorial.steps.map(s=>s.id));
     created.onState(s=>{if(api!==created)return;state.mode=s.mode;state.listenRequested=!!s.listenRequested;emit();});
     created.onTranscript(entry=>{if(api!==created||entry.stale)return;caption(entry);});
     created.onAnswer(answer=>{if(api!==created)return;caption({role:'coach',delta:answer.answer,stepRevision:epoch,stale:false,source:answer.source||'text'});});
@@ -124,7 +124,12 @@ export function createTutorCoach({runtime=null,fetchImpl=(input,init)=>fetch(inp
     if(api===created&&!cancelled()){state.mode=mode;emit();}
     return snapshot();
   }
-  function onStep(step,currentEpoch){epoch=currentEpoch;currentStep=step;api?.setStep(step.id,Math.max(0,Math.floor(currentEpoch||0)));}
+  function onStep(step,currentEpoch){
+    epoch=currentEpoch;currentStep=step;if(!api)return;
+    // After live voice drops, a text coach can outlive its tutorial; it must not answer for, or block, another one.
+    if(!stepIds.has(step.id))return stop();
+    api.setStep(step.id,Math.max(0,Math.floor(currentEpoch||0)));
+  }
   function onAttempt(){if(!api)return;attemptId=uuid();api.setAttempt(attemptId);}
   function ask(){if(continuous&&api?.state.mode==='listening')return;api?.ask();}
   function askText(question){return api?api.askText(question):Promise.resolve(null);}
