@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { FastifyInstance, RouteShorthandOptions } from 'fastify';
 import type { AiProvider } from '../ai/provider.js';
+import { pcm16Wav } from './voice-commands.js';
 import { TranscriptResultSchema, LabelResultSchema } from '@trail/contracts';
 
 // Separate authoring allowance, shared by all clients in this server process.
@@ -19,8 +20,9 @@ export function registerInstructionVoice(app: FastifyInstance, provider: AiProvi
   app.post('/api/voice/polish', { ...guard, bodyLimit: 44 + 16000 * 2 * 120 }, async (request, reply) => {
     const b = request.body;
     // Browser narration is a canonical 16 kHz mono PCM WAV. Derive duration from bytes.
-    if (!Buffer.isBuffer(b) || b.length < 46 || b.toString('ascii', 0, 4) !== 'RIFF' || b.toString('ascii', 8, 16) !== 'WAVEfmt ' || b.toString('ascii', 36, 40) !== 'data' || b.readUInt32LE(4) !== b.length - 8 || b.readUInt32LE(16) !== 16 || b.readUInt16LE(20) !== 1 || b.readUInt16LE(22) !== 1 || b.readUInt32LE(24) !== 16000 || b.readUInt32LE(28) !== 32000 || b.readUInt16LE(32) !== 2 || b.readUInt16LE(34) !== 16 || b.readUInt32LE(40) !== b.length - 44 || (b.length - 44) % 2) return reply.code(400).send({ message: 'Use a recorded step of at most two minutes.' });
-    const duration = (b.length - 44) / 32;
+    const wav = Buffer.isBuffer(b) ? pcm16Wav(b) : null;
+    if (!Buffer.isBuffer(b) || wav?.rate !== 16000) return reply.code(400).send({ message: 'Use a recorded step of at most two minutes.' });
+    const duration = wav.durationMs;
     return run(reply, async () => {
       const transcript = TranscriptResultSchema.parse(await provider.transcribe({ bytes: new Uint8Array(b.buffer as ArrayBuffer, b.byteOffset, b.byteLength), mimeType: 'audio/wav', audioStartOffsetMs: 0, audioDurationHintMs: duration, signal: AbortSignal.timeout(60000) }));
       if (transcript.source !== 'model' || !transcript.spans.length) throw Error('No real narration');
