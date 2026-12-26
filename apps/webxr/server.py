@@ -4,7 +4,6 @@ import json
 import os
 import threading
 import time
-import uuid
 import secrets
 import ai_verifier
 from progression import CheckpointGate

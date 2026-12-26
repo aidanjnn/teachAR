@@ -41,17 +41,16 @@ async function decodeSpeech(bytes){
 
 // Finish is the author's request to prepare the whole tutorial. Work sequentially,
 // preserve the original narration, and never promote ambiguous wording silently.
-export async function polishTutorialInstructions(tutorial,{signal,onProgress=()=>{},services={polishStep,generateInstructionVoice},wait=waitForCooldown}={}){
-  const result=structuredClone(tutorial),issues=[];let prepared=0,requests=0;
+export async function polishTutorialInstructions(tutorial,{signal,onProgress=()=>{},services={polishStep,generateInstructionVoice}}={}){
+  const result=structuredClone(tutorial),issues=[];let prepared=0;
   const candidates=result.steps.filter(s=>s.narration&&!s.narration_issue&&!s.instruction_voice);
   for(const [index,step] of candidates.entries()){
     signal?.throwIfAborted();onProgress({index:index+1,total:candidates.length,phase:'wording'});
     try{
-      if(requests++)await wait(signal);
       const draft=await services.polishStep(step,{signal:signal?AbortSignal.any([signal,AbortSignal.timeout(100000)]):AbortSignal.timeout(100000)});
       signal?.throwIfAborted();
       if(draft.needsReview){issues.push(`Step ${result.steps.indexOf(step)+1}: wording was unclear; original kept.`);continue;}
-      onProgress({index:index+1,total:candidates.length,phase:'speech'});await wait(signal);requests++;
+      onProgress({index:index+1,total:candidates.length,phase:'speech'});
       const voice=await services.generateInstructionVoice(draft.instruction,{automatic:true,signal:signal?AbortSignal.any([signal,AbortSignal.timeout(30000)]):AbortSignal.timeout(30000)});
       signal?.throwIfAborted();
       step.title=draft.title;step.instruction=draft.instruction;step.instruction_voice=voice;
@@ -66,4 +65,3 @@ export async function polishTutorialInstructions(tutorial,{signal,onProgress=()=
   if(prepared){result.revision++;if(result.completion)result.completion={...result.completion,revision:result.revision,kind:'expert-accepted; physical result unverified'};}
   return {tutorial:result,prepared,total:candidates.length,issues};
 }
-async function waitForCooldown(signal){signal?.throwIfAborted();}
