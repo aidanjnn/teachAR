@@ -185,7 +185,7 @@ const assert=require('node:assert/strict');
       finishing.action('primary');check(finishing.mode==='setup-new','Recording reused a placement from before the tracking reset');
 
       // Second review pass: sequences that cross a voice overlay, a loop, a failed edit or a tracking reset.
-      const {applyVoiceCommand}=await import('/voice-actions.mjs'),{findTutorial}=await import('/tutorial-store.mjs');
+      const {applyVoiceCommand}=await import('/voice-actions.mjs'),{findTutorial,loadTutorial,draftVersion}=await import('/tutorial-store.mjs');
       const waiting=make({snapshot:()=>new Promise(()=>{})});waiting.voiceReturn='learn';waiting.mode='setup-follow';waiting.action('assist-placement');await settle();
       applyVoiceCommand(waiting,'help');check(waiting.mode==='assisting-placement','Spoken help abandoned a pending visual setup');
 
@@ -195,17 +195,25 @@ const assert=require('node:assert/strict');
       check(looping.loopSilent,'The demonstration never looped');looping.action('learn-options');pass();looping.action('watch-demo');pass();pass();
       check(audible.at(-1),'Watch demonstration was silent after the first loop');
 
-      let blocked=false;const flaky=()=>make({writeTutorial:async tutorial=>{if(blocked)throw Error('Disk full');await saveTutorial(tutorial);}});
-      const edited=flaky();await edited.persist();const freed=edited.tutorial.id;edited.action('edit-current');blocked=true;edited.action('choose-hands');edited.action('hands-left');await edited.saveQueue.catch(()=>{});
+      let blocked=false;const flaky=async()=>{const g=make({writeTutorial:async(...args)=>{if(blocked)throw Error('Disk full');await saveTutorial(...args);}});g.persistedVersion=draftVersion(await loadTutorial());return g;};
+      const edited=await flaky();await edited.persist();const freed=edited.tutorial.id;edited.action('edit-current');blocked=true;edited.action('choose-hands');edited.action('hands-left');await edited.saveQueue.catch(()=>{});
       edited.mode='confirm-delete';await edited.removeTutorial();blocked=false;
       check(edited.mode==='library'&&!await findTutorial(freed),'A failed edit blocked deleting the stored tutorial');
-      const hasty=flaky();await hasty.persist();const doomed=hasty.tutorial.id;blocked=true;await hasty.persist().catch(()=>{});blocked=false;
+      const hasty=await flaky();await hasty.persist();const doomed=hasty.tutorial.id;blocked=true;await hasty.persist().catch(()=>{});blocked=false;
       hasty.mode='confirm-delete';const deleting=hasty.removeTutorial();hasty.action('home');await deleting;
       check(hasty.mode==='home'&&hasty.tutorial.id!==doomed&&hasty.saveStatus!=='failed','Home during a delete kept the deleted tutorial open');
 
       const again=make();again.action('edit-current');place(again);again.mode='review-step';again.action('hand');again.pending=null;
       again.mode='capture';again.frames=structuredClone(again.tutorial.steps[0].frames);again.trackingOriginChanged();again.action('discard-take');
+      check(again.mode==='setup-new'&&again.replaceIndex==null,'A discarded replacement still targeted the saved step after a tracking reset');
+      again.action('home');again.action('edit-current');place(again);again.mode='review-step';again.action('hand');again.mode='capture-paused';again.placementLost=true;again.frames=[];again.mode='author';again.action('next-recording');
       check(again.mode==='setup-new'&&again.replaceIndex===0,'Re-placing after a tracking reset would append the replacement');
+
+      let refreshed=0;const quick=await flaky();await quick.persist();quick.onChange=()=>{refreshed++;};quick.mode='confirm-delete';
+      const erasing=quick.removeTutorial();quick.action('home');quick.action('create');quick.tutorial=ready();const kept=quick.tutorial.id;await Promise.all([erasing,quick.persist().catch(()=>{})]);await quick.persist().catch(()=>{});
+      check(quick.saveStatus==='saved'&&!!await findTutorial(kept),'Creating during a delete left the new tutorial unable to save');
+      const watched=await flaky();await watched.persist();watched.mode='confirm-delete';watched.onChange=()=>{refreshed=watched.tutorial.steps.length;};refreshed=-1;await watched.removeTutorial();
+      check(refreshed===0,'The page was not told that its tutorial was deleted');
 
       const planned=ready();await saveTutorial(planned);const desk=make();await desk.openLibrary();desk.tutorial=structuredClone(planned);desk.instructions=['One','Two','Planned third'];
       desk.libraryIndex=desk.library.findIndex(t=>t.id===planned.id);await desk.openSelected();

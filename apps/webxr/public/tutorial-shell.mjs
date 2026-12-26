@@ -31,7 +31,7 @@ export function mountTutorialShell(guide,{isActive,tell}){
  $('rename-tutorial-form').onsubmit=e=>{e.preventDefault();run(async()=>{await guide.renameTutorial($('rename-tutorial-title').value);if(guide.problem)throw Error(guide.problem);$('selected-tutorial-title').textContent=guide.tutorial.title;$('rename-tutorial-form').hidden=true;});};
  $('selected-delete').onclick=()=>run(()=>{$('rename-tutorial-form').hidden=true;$('delete-tutorial-confirm').hidden=false;});
  $('selected-delete-cancel').onclick=()=>{$('delete-tutorial-confirm').hidden=true;};
- $('selected-delete-confirm').onclick=()=>run(async()=>{await guide.removeTutorial();if(guide.problem)throw Error(guide.problem);$('delete-tutorial-confirm').hidden=true;show('library');});
+ $('selected-delete-confirm').onclick=()=>run(async()=>{await guide.removeTutorial();if(guide.problem)throw Error(guide.problem);$('tutorial-instructions').value='';$('delete-tutorial-confirm').hidden=true;show('library');});
  $('selected-edit').onclick=()=>run(()=>show('review'));
  $('selected-follow').onclick=()=>run(()=>{show('home');tell('Enter AR, open Library and choose your tutorial, then Follow to place its workspace.');$('enter').scrollIntoView({block:'center'});});
  $('create-tutorial').onclick=()=>run(async()=>{await guide.replaceTutorial(newTutorial(`Tutorial ${new Date().toLocaleDateString()}`));$('tutorial-instructions').value='';show('create');});

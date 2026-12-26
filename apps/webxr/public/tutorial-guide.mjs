@@ -317,11 +317,16 @@ export class TutorialGuide extends HandGuide {
   async removeTutorial(){
     const target=structuredClone(this.tutorial),generation=this.takeGeneration;this.epoch++;this.mode='loading-library';this.problem='';
     try{
-      await this.saveQueue.catch(()=>{});
-      // A failed edit leaves memory ahead of storage; the last durable revision is what must still match.
-      const stored=this.persistedVersion?.id===target.id?this.persistedVersion.revision:target.revision;
-      await deleteTutorial(target.id,stored);
-      if(this.tutorial.id===target.id){this.persistedVersion=null;this.saveQueue=Promise.resolve();this.saveStatus='idle';this.tutorial=newTutorial();}
+      // Queued like a save, so a tutorial created meanwhile is not compared with the deleted one.
+      const before=this.saveQueue,deleting=before.catch(()=>{}).then(async()=>{
+        // A failed edit leaves memory ahead of storage; the last durable revision is what must still match.
+        const durable=this.persistedVersion?.id===target.id;
+        await deleteTutorial(target.id,durable?this.persistedVersion.revision:target.revision);
+        if(durable)this.persistedVersion=null;
+      });
+      // A failed delete keeps an earlier failed save visible to whatever waits on the queue.
+      this.saveQueue=deleting.catch(()=>before);this.saveQueue.catch(()=>{});await deleting;
+      if(this.tutorial.id===target.id){this.saveStatus='idle';this.tutorial=newTutorial();this.instructions=[];this.onChange?.();}
       if(this.takeGeneration!==generation)return;
       this.reset();await this.openLibrary();this.notify('saved','Tutorial deleted');}
     catch(e){if(this.takeGeneration===generation){this.mode='tutorial-detail';this.problem=e.message;}}
@@ -644,7 +649,7 @@ export class TutorialGuide extends HandGuide {
     if(this.mode==='capture'||this.mode==='capture-paused') {
       if(id==='hand'){
         // After an origin reset the old registration is gone with the take: saved steps stay, recording waits for a fresh placement.
-        if(this.placementLost){this.placeAgain();this.note='Unfinished take discarded. Place the workspace again before recording.';return;}
+        if(this.placementLost){this.replaceIndex=null;this.placeAgain();this.note='Unfinished take discarded. Place the workspace again before recording.';return;}
         this.takeGeneration++;this.narrator?.cancel();this.frames=[];this.replaceIndex=null;this.mode='author';this.note='Unfinished take discarded. Saved steps are unchanged.';return;
       }
       if(id==='replay') {
