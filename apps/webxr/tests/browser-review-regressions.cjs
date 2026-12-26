@@ -183,6 +183,33 @@ const assert=require('node:assert/strict');
       check(finishing.mode==='author'&&!finishing.homeAfterSave,'A failed finish kept a pending Home');
       place(finishing);finishing.mode='author';const moved=finishing.finishAuthoring();await settle();finishing.trackingOriginChanged();failWrite(Error('Disk full'));await moved;
       finishing.action('primary');check(finishing.mode==='setup-new','Recording reused a placement from before the tracking reset');
+
+      // Second review pass: sequences that cross a voice overlay, a loop, a failed edit or a tracking reset.
+      const {applyVoiceCommand}=await import('/voice-actions.mjs'),{findTutorial}=await import('/tutorial-store.mjs');
+      const waiting=make({snapshot:()=>new Promise(()=>{})});waiting.voiceReturn='learn';waiting.mode='setup-follow';waiting.action('assist-placement');await settle();
+      applyVoiceCommand(waiting,'help');check(waiting.mode==='assisting-placement','Spoken help abandoned a pending visual setup');
+
+      const audible=[],looping=make({audioPlayer:{stop(){},sync:(_,ok)=>audible.push(ok)}});place(looping);looping.startLearning();
+      let now=performance.now();const pass=()=>{now+=40;looping.tick({},{visibilityState:'visible',inputSources:[]},{},now);};
+      for(let i=0;i<3000&&!looping.loopSilent;i++)pass();
+      check(looping.loopSilent,'The demonstration never looped');looping.action('learn-options');pass();looping.action('watch-demo');pass();pass();
+      check(audible.at(-1),'Watch demonstration was silent after the first loop');
+
+      let blocked=false;const flaky=()=>make({writeTutorial:async tutorial=>{if(blocked)throw Error('Disk full');await saveTutorial(tutorial);}});
+      const edited=flaky();await edited.persist();const freed=edited.tutorial.id;edited.action('edit-current');blocked=true;edited.action('choose-hands');edited.action('hands-left');await edited.saveQueue.catch(()=>{});
+      edited.mode='confirm-delete';await edited.removeTutorial();blocked=false;
+      check(edited.mode==='library'&&!await findTutorial(freed),'A failed edit blocked deleting the stored tutorial');
+      const hasty=flaky();await hasty.persist();const doomed=hasty.tutorial.id;blocked=true;await hasty.persist().catch(()=>{});blocked=false;
+      hasty.mode='confirm-delete';const deleting=hasty.removeTutorial();hasty.action('home');await deleting;
+      check(hasty.mode==='home'&&hasty.tutorial.id!==doomed&&hasty.saveStatus!=='failed','Home during a delete kept the deleted tutorial open');
+
+      const again=make();again.action('edit-current');place(again);again.mode='review-step';again.action('hand');again.pending=null;
+      again.mode='capture';again.frames=structuredClone(again.tutorial.steps[0].frames);again.trackingOriginChanged();again.action('discard-take');
+      check(again.mode==='setup-new'&&again.replaceIndex===0,'Re-placing after a tracking reset would append the replacement');
+
+      const planned=ready();await saveTutorial(planned);const desk=make();await desk.openLibrary();desk.tutorial=structuredClone(planned);desk.instructions=['One','Two','Planned third'];
+      desk.libraryIndex=desk.library.findIndex(t=>t.id===planned.id);await desk.openSelected();
+      check(desk.instructions[2]==='Planned third','Reopening the same draft dropped its planned instructions');
       return failures;
     });
     assert.deepEqual(headset,[]);

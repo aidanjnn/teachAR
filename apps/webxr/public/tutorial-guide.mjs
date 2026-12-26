@@ -228,6 +228,8 @@ export class TutorialGuide extends HandGuide {
     this.reset();this.mode=['home','library','loading-library','tutorial-detail','settings','voice','voice-help','create-intro'].includes(mode)?'home':'tutorial-detail';
     this.note=this.mode==='home'?'Choose Create or Library.':'Workspace moved. Choose Play or Edit to place this tutorial again.';
   }
+  // A tracking reset ends the placement, not the choice of which step is being re-recorded.
+  placeAgain(){const index=this.replaceIndex;this.reset();this.replaceIndex=index;this.intent='create';this.mode='setup-new';}
   begin(intent='legacy') { this.ux=intent!=='legacy';this.intent=intent==='follow'?'follow':'create';this.activeSession=true;this.reset();if(this.ux)this.mode=intent==='home'?'home':intent==='follow'?'setup-follow':this.tutorial.save_position?'setup-new':'save-home';if(this.ux&&intent==='create'&&this.tutorial.save_position)this.cleanSave=true;this.log('tutorial_session_start',{tutorial_id:this.tutorial.id,revision:this.tutorial.revision,source:this.tutorial.source}); this.note=this.mode==='save-home'?'Choose a save position once for this tutorial.':this.mode==='home'?'Choose Create tutorial or Library.':'Review the starting setup, then place the workspace.'; this.speak(this.note); }
   countdown(kind) {
     this.landmarkHold.reset();
@@ -268,7 +270,7 @@ export class TutorialGuide extends HandGuide {
     try{await Promise.all([...this.segmentJobs]);const next=validateTutorial(await findTutorial(id));if(!current())return;
       await this.saveQueue;await this.writeTutorial(next,this.persistedVersion);this.persistedVersion=draftVersion(next);
       if(!current())return;
-      this.reset();this.tutorial=next;this.instructions=[];this.saveStatus='saved';this.savedMessage=`${next.steps.length} steps saved on this device.`;this.fluidCapture=!next.save_position;this.intent=next.completion?'follow':'create';this.mode='tutorial-detail';this.cleanSave=!!next.save_position;this.onChange?.();
+      this.reset();if(next.id!==this.tutorial.id)this.instructions=[];this.tutorial=next;this.saveStatus='saved';this.savedMessage=`${next.steps.length} steps saved on this device.`;this.fluidCapture=!next.save_position;this.intent=next.completion?'follow':'create';this.mode='tutorial-detail';this.cleanSave=!!next.save_position;this.onChange?.();
     }catch(e){if(current()){this.mode='home';this.problem=e.message;}}
   }
   async assistPlacement(){
@@ -314,10 +316,14 @@ export class TutorialGuide extends HandGuide {
   }
   async removeTutorial(){
     const target=structuredClone(this.tutorial),generation=this.takeGeneration;this.epoch++;this.mode='loading-library';this.problem='';
-    // deleteTutorial checks the stored revision, so an earlier failed save need not block it.
-    try{await this.saveQueue.catch(()=>{});await deleteTutorial(target.id,target.revision);if(this.tutorial.id===target.id)this.persistedVersion=null;
-      if(this.takeGeneration!==generation||this.tutorial.id!==target.id)return;
-      this.saveQueue=Promise.resolve();this.saveStatus='idle';this.reset();this.tutorial=newTutorial();await this.openLibrary();this.notify('saved','Tutorial deleted');}
+    try{
+      await this.saveQueue.catch(()=>{});
+      // A failed edit leaves memory ahead of storage; the last durable revision is what must still match.
+      const stored=this.persistedVersion?.id===target.id?this.persistedVersion.revision:target.revision;
+      await deleteTutorial(target.id,stored);
+      if(this.tutorial.id===target.id){this.persistedVersion=null;this.saveQueue=Promise.resolve();this.saveStatus='idle';this.tutorial=newTutorial();}
+      if(this.takeGeneration!==generation)return;
+      this.reset();await this.openLibrary();this.notify('saved','Tutorial deleted');}
     catch(e){if(this.takeGeneration===generation){this.mode='tutorial-detail';this.problem=e.message;}}
   }
   hasUnfinishedTake(){
@@ -374,7 +380,7 @@ export class TutorialGuide extends HandGuide {
       // Overlays return to the task, never to each other.
       this.voiceReturn=['settings','boundary-help'].includes(this.mode)?this.settingsReturn:this.mode;this.mode='voice';return true;
     }
-    if(id==='voice-help'){this.mode='voice-help';this.voiceHelpPage=0;return true;}
+    if(id==='voice-help'){if(!['voice','voice-help'].includes(this.mode))return true;this.mode='voice-help';this.voiceHelpPage=0;return true;}
     if(id==='voice-help-next'){this.voiceHelpPage=((this.voiceHelpPage||0)+1)%3;return true;}
     if(id==='voice-settings'){this.mode='voice';return true;}
     if(id==='voice-back'){this.mode=this.voiceReturn||'home';return true;}
@@ -406,7 +412,7 @@ export class TutorialGuide extends HandGuide {
     if(id==='toggle-fluid'){this.fluidCapture=!this.fluidCapture;this.cleanSave=!this.fluidCapture&&!!this.tutorial.save_position;return true;}
     if(id==='fluid-stop'){this.finishFluid();return true;}
     if(id==='finish-tutorial'){this.saveTask=this.finishAuthoring();return true;}
-    if(id==='next-recording'){if(this.placementLost){this.reset();this.intent='create';this.mode='setup-new';}else{this.mode='author';this.action('primary');}return true;}
+    if(id==='next-recording'){if(this.placementLost){this.placeAgain();}else{this.mode='author';this.action('primary');}return true;}
 
     if(id==='settings'){
       if(this.pending||this.mediaPending||['loading-library','assisting-placement'].includes(this.mode))return true;
@@ -530,12 +536,12 @@ export class TutorialGuide extends HandGuide {
     if(id==='watch-next'){this.gatePaused=false;this.epoch++;this.audioPlayer?.stop();if(this.player.index+1<this.tutorial.steps.length){this.player.index++;this.showStep();}else{this.mode='finished';this.movementOnly=false;this.watchFinished=true;}return true;}
     if(id==='start-follow'){const ready=learningReadiness(this.tutorial);if(!ready.ready){this.problem=ready.message;return true;}this.reset();this.intent='follow';this.mode='setup-follow';return true;}
     if(id==='learn-options'){this.gatePaused=true;this.followEngine?.pause();this.practice?.pause();this.audioPlayer?.stop();this.mode='learn-options';return true;}
-    if(id==='watch-demo'&&this.mode==='learn-options'){this.mode='learn';this.watchOnly=true;this.gatePaused=false;this.coach?.onAttempt();this.player.replay();return true;}
+    if(id==='watch-demo'&&this.mode==='learn-options'){this.mode='learn';this.watchOnly=true;this.gatePaused=false;this.loopSilent=false;this.loopAt=null;this.coach?.onAttempt();this.player.replay();return true;}
     if(id==='learn-back'){this.mode='learn';this.gatePaused=false;this.followEngine?.pause();this.practice?.pause();return true;}
     if(id==='restart-follow'){this.mode='learn';this.watchOnly=this.followStyle!=='guided';this.gatePaused=false;this.coach?.onAttempt();this.showStep();return true;}
     if(this.mode==='learn-options'&&['hand','removeCue'].includes(id)){this.mode='learn';return false;}
     if(this.mode==='learn'){
-      if(id==='watch-demo'){this.watchOnly=true;this.gatePaused=false;this.coach?.onAttempt();this.player.replay();this.audioPlayer?.stop();return true;}
+      if(id==='watch-demo'){this.watchOnly=true;this.gatePaused=false;this.loopSilent=false;this.loopAt=null;this.coach?.onAttempt();this.player.replay();this.audioPlayer?.stop();return true;}
       if(id==='try-follow'){this.watchOnly=false;this.gatePaused=false;this.coach?.onAttempt();this.showStep();this.practice.ready();this.player.paused=true;return true;}
       if(id==='replay'&&this.watchOnly&&this.followStyle==='loop'){this.gatePaused=!this.gatePaused;this.player.paused=this.gatePaused;if(this.gatePaused)this.audioPlayer?.stop();this.loopAt=null;return true;}
       if(id==='replay'&&!this.watchOnly){this.gatePaused=!this.gatePaused;this.followEngine?.pause();this.practice?.pause();return true;}
@@ -610,7 +616,7 @@ export class TutorialGuide extends HandGuide {
       if(id==='removeCue'){this.cleanSave=!this.cleanSave;this.note=this.cleanSave?'Clean save on: hold the end pose for one second, then return both hands to their starting positions for one second.':'Clean save off. Save step keeps the full take.';this.speak(this.note);return;}
       if(id==='cue'){this.saveTask=this.finishAuthoring();return;}
       if(id==='primary') {
-        if(this.placementLost){this.reset();this.intent='create';this.mode='setup-new';this.note='Tracking space changed. Place the workspace again before recording.';return;}
+        if(this.placementLost){this.placeAgain();this.note='Tracking space changed. Place the workspace again before recording.';return;}
         if(this.tutorial.steps.length>=MAX_STEPS&&this.replaceIndex==null){this.problem='Twelve-step limit reached. Download this tutorial.';return;}
         this.pending={kind:'record',until:performance.now()+3000,waitForVoice:!!this.voice?.busy};
         this.note='Recording both hands in 3 seconds. Get ready at the task.';this.speak(this.note);
@@ -638,7 +644,7 @@ export class TutorialGuide extends HandGuide {
     if(this.mode==='capture'||this.mode==='capture-paused') {
       if(id==='hand'){
         // After an origin reset the old registration is gone with the take: saved steps stay, recording waits for a fresh placement.
-        if(this.placementLost){this.reset();this.intent='create';this.mode='setup-new';this.note='Unfinished take discarded. Place the workspace again before recording.';return;}
+        if(this.placementLost){this.placeAgain();this.note='Unfinished take discarded. Place the workspace again before recording.';return;}
         this.takeGeneration++;this.narrator?.cancel();this.frames=[];this.replaceIndex=null;this.mode='author';this.note='Unfinished take discarded. Saved steps are unchanged.';return;
       }
       if(id==='replay') {
