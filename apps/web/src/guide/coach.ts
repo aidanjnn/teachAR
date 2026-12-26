@@ -103,7 +103,8 @@ export function createCoach(options: CoachOptions): CoachApi {
     for (const failure of causes(error)) {
       const name = failure.name ?? '', message = failure.message ?? '';
       if (failure.code === 'live_refused') return { code: 'live_refused', message: `The server refused a live session (${failure.status})${failure.detail ? `: ${failure.detail.replace(/\.+$/, '')}` : ''}. Text answers remain.` };
-      if (failure.code === 'live_timeout') return { code: 'live_timeout', message: 'The live session did not start in time; the network may block WebRTC audio. Text answers remain.' };
+      // `timeout` is the SDK's own setup deadline, which fires first when the media path never comes up.
+      if (failure.code === 'live_timeout' || failure.code === 'timeout') return { code: 'live_timeout', message: 'The live session did not start in time; the network may block WebRTC audio. Text answers remain.' };
       if (failure.code === 'live_closed') return { code: 'live_closed', message: 'The live session closed before it started; text answers remain.' };
       if (['NotAllowedError', 'PermissionDeniedError', 'SecurityError'].includes(name)) return { code: 'microphone_denied', message: 'Microphone permission was refused; the coach answers in text only.' };
       if (name === 'NotFoundError' || name === 'NotReadableError') return { code: 'microphone_unavailable', message: 'No usable microphone was found; the coach answers in text only.' };
@@ -128,6 +129,8 @@ export function createCoach(options: CoachOptions): CoachApi {
     startedReject = null;
     const active = transport;
     transport = null;
+    // The server may still hold a billed session; never leave it orphaned for 30 minutes.
+    if (liveSessionId) deleteSession(liveSessionId);
     liveSessionId = null;
     active?.close();
     stopStream();
@@ -286,8 +289,6 @@ export function createCoach(options: CoachOptions): CoachApi {
         dispatch({ type: 'live-ready' });
         requestGreeting();
       } catch (error) {
-        // The server may already have created and billed a session; never leave it orphaned for 30 minutes.
-        if (liveSessionId) { deleteSession(liveSessionId); liveSessionId = null; }
         if (disposed) { releaseLive(); return state.mode; }
         // If the session already closed while we waited, live-closed has run; do not report a second failure.
         // (Cast: dispatch() mutates `state` inside a closure, which TypeScript's narrowing cannot see.)
@@ -336,7 +337,6 @@ export function createCoach(options: CoachOptions): CoachApi {
       answerHandlers.clear();
       errorHandlers.clear();
       if (transport) { try { transport.send({ type: 'session.close', event_id: eventId('close') }); } catch { /* already closed */ } }
-      if (liveSessionId) { deleteSession(liveSessionId); liveSessionId = null; }
       releaseLive();
     },
     onState(handler) { stateHandlers.add(handler); return () => { stateHandlers.delete(handler); }; },
