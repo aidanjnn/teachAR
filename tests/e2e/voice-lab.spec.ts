@@ -72,6 +72,7 @@ test('coach answers locally when the server cannot be reached and fits a narrow 
   await page.getByRole('button', { name: 'Ask by text' }).click();
   await expect(page.locator('#coach-answer')).toContainText('Place the base.');
   await expect(page.locator('#coach-source')).toHaveText('fallback');
+  await expect(page.locator('#coach-note')).toContainText('The server refused a live session (401)');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 

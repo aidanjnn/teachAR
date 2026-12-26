@@ -291,12 +291,12 @@ function currentSteps(): CoachStep[] {
 function populateSteps() {
   const steps = currentSteps();
   stepsSelect.innerHTML = steps.map((step, index) => `<option value="${escapeHtml(step.id)}">${index + 1}. ${escapeHtml(step.title)}</option>`).join('');
-  if (coach) { coach.dispose(); coach = null; renderMode('idle'); }
+  if (coach) { coach.dispose(); coach = null; renderMode('idle', ''); }
 }
-function renderMode(mode: string, note = '') {
+function renderMode(mode: string, note?: string) {
   modeBadge.textContent = mode;
   modeBadge.dataset.mode = mode;
-  element('#coach-note').textContent = note;
+  if (note !== undefined) element('#coach-note').textContent = note;
   askButton.disabled = !(mode === 'live' || mode === 'listening');
   askButton.textContent = mode === 'listening' ? 'Stop listening' : 'Ask by voice';
   element<HTMLButtonElement>('#coach-repeat').disabled = mode === 'idle' || mode === 'connecting';
@@ -338,22 +338,23 @@ element('#coach-connect').addEventListener('click', async () => {
   stepNumberByRevision.clear();
   stepNumberByRevision.set(0, stepsSelect.selectedIndex + 1);
   const active = coach = createCoach({ context: buildContext(), audioSink: element<HTMLAudioElement>('#coach-audio') });
-  let liveError = 'Live coach unavailable; using text answers.';
-  coach.onState(state => renderMode(state.mode, state.liveClosed ? 'Live session ended; text answers continue.' : ''));
+  // Why this coach is text-only; later state changes and questions must not wipe it.
+  let textNote = '';
+  coach.onState(state => renderMode(state.mode, state.mode !== 'text' ? '' : textNote || (state.liveClosed ? 'Live session ended; text answers continue.' : '')));
   coach.onTranscript(entry => {
     if (entry.stale) { element('#coach-note').textContent = 'Step changed; the previous spoken answer was cut off. Ask again.'; return; }
     appendLog(entry.role, entry.delta, entry.stepRevision);
   });
-  coach.onLiveError(error => { liveError = error.message; element('#coach-note').textContent = liveError; });
+  coach.onLiveError(error => { textNote = error.message; element('#coach-note').textContent = textNote; });
   coach.onAnswer(answer => {
     element('#coach-answer').textContent = answer.answer;
     element('#coach-source').textContent = `${answer.source}${answer.model ? ` (${answer.model})` : ''}`;
   });
-  renderMode('connecting');
+  renderMode('connecting', '');
   const mode = await active.connect();
   if (coach !== active) return;
-  const textNote = `${liveError}${pairedRole ? ' Paired server: these steps are not a saved guide, so answers use the local fallback.' : ''}`;
-  renderMode(mode, mode === 'text' ? textNote : '');
+  if (mode === 'text') textNote = `${textNote || 'Live coach unavailable; using text answers.'}${pairedRole ? ' Paired server: these steps are not a saved guide, so answers use the local fallback.' : ''}`;
+  renderMode(mode, textNote);
 });
 askButton.addEventListener('click', () => { coach?.ask(); });
 askTextButton.addEventListener('click', async () => {
