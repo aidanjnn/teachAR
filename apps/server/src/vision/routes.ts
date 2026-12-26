@@ -1,6 +1,5 @@
-import { z } from 'zod';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { InspectionCancelSchema, InspectionUploadSchema, parseContractJson } from '@trail/contracts';
+import { InspectionCancelSchema, InspectionUploadSchema } from '@trail/contracts';
 import { InspectionCoordinator } from './coordinator.js';
 import { InspectionError } from './response.js';
 
@@ -11,10 +10,6 @@ export interface InspectionRoutesOptions {
 export async function registerInspectionRoutes(app: FastifyInstance, options: InspectionRoutesOptions): Promise<void> {
   // Encapsulation keeps auth/error handlers restricted to this module.
   await app.register(async routes => {
-    routes.removeContentTypeParser('application/json');
-    routes.addContentTypeParser('application/json', { parseAs: 'string' }, (_request, body, done) => {
-      try { done(null, parseContractJson(z.unknown(), body as string)); } catch { done(new InspectionError('invalid-input')); }
-    });
     let uploads = 0;
     const admitted = new WeakSet<object>();
     const principals = new WeakMap<FastifyRequest, string>();
