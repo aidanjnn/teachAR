@@ -7,7 +7,7 @@ import {palm,PalmAlignment,CaptureEndpoint,SavePositionCapture} from '/tutorial-
 import {HoldSegmenter,filterLibrary} from './fluid-capture.mjs';
 import {TutorialPractice,guidanceReadiness} from '/tutorial-follow.mjs';
 import {drawTutorialUI} from '/tutorial-ui.mjs';
-import {preferences,applyAppearance,THEMES} from '/tutorial-design.mjs';
+import {preferences,applyAppearance} from '/tutorial-design.mjs';
 import {TutorialFeedback} from '/tutorial-feedback.mjs';
 import {polishStep,generateInstructionVoice,polishTutorialInstructions} from './instruction-voice.mjs';
 import {saveTutorial, loadTutorial, draftVersion, listTutorials, findTutorial, deleteTutorial} from '/tutorial-store.mjs';
@@ -67,7 +67,6 @@ export class TutorialGuide extends HandGuide {
         if(controller.signal.aborted||this.takeGeneration!==generation||this.tutorial!==finished)return;
         this.autoPolishController=null;this.autoPolishProgress=null;
         this.autoPolishSummary=`${result.prepared} of ${result.total} instructions polished.${result.prepared<result.total?' Remaining steps use their original narration.':''}`;
-        this.autoPolishIssues=result.issues;
         if(result.prepared){this.tutorial=validateTutorial(result.tutorial);await this.persist(this.tutorial);}
       }
       if(this.takeGeneration===generation){
@@ -382,14 +381,6 @@ export class TutorialGuide extends HandGuide {
     if(id==='voice-enable'){this.coach?.stop();const back=this.voiceReturn||'home';this.voiceStartTask=this.voice?.start().then(()=>{if(this.activeSession&&this.mode==='voice'&&this.voice?.active){this.mode=back;this.onChange?.();}});return true;}
     if(id==='voice-stop'){this.voice?.stop();return true;}
     if(id==='voice-pair'){this.onVoicePair?.();return true;}
-    if(id==='coach-start'){if(this.voice){void this.voice.start();return true;}
-      if(this.narrator?.take){this.problem='Finish or save the recording before starting the coach.';return true;}
-      const step=this.player?.step||this.tutorial.steps[0];if(!step){this.problem='Open a tutorial before starting the coach.';return true;}
-      this.voice?.stop('Commands paused for coaching.');this.audioPlayer?.stop();globalThis.speechSynthesis?.cancel();
-      void this.coach?.start(this.tutorial,step,this.epoch).catch(e=>{this.problem=e.message;});return true;
-    }
-    if(id==='coach-stop'){this.coach?.stop();return true;}
-
     if(id==='home'){
       if(['saving','saving-step','saving-tutorial','polishing-tutorial'].includes(this.mode)){this.homeAfterSave=true;return true;}
       if(this.hasUnfinishedTake()){
@@ -412,7 +403,6 @@ export class TutorialGuide extends HandGuide {
     if(id==='library-filter'){this.libraryFilter=this.libraryFilter==='all'?'ready':this.libraryFilter==='ready'?'draft':'all';this.libraryIndex=0;return true;}
     if(id.startsWith('library-item-')){this.libraryIndex=Number(id.slice(13));void this.openSelected();return true;}
     if(id==='library-page-prev'||id==='library-page-next'){this.libraryIndex=Math.max(0,Math.min(Math.max(0,this.libraryItems().length-1),this.libraryIndex+(id.endsWith('next')?3:-3)));return true;}
-    if(id==='capture-hands'&&this.mode==='author-options'){const choices=['both','left','right'];this.captureHands=choices[(choices.indexOf(this.captureHands)+1)%3];return true;}
     if(id==='toggle-fluid'){this.fluidCapture=!this.fluidCapture;this.cleanSave=!this.fluidCapture&&!!this.tutorial.save_position;return true;}
     if(id==='fluid-stop'){this.finishFluid();return true;}
     if(id==='finish-tutorial'){this.saveTask=this.finishAuthoring();return true;}
@@ -487,12 +477,7 @@ export class TutorialGuide extends HandGuide {
     }
     if(id==='library'){void this.openLibrary();return true;}
     if(id==='edit-current'){this.reset();this.fluidCapture=!this.tutorial.save_position;this.cleanSave=!this.fluidCapture;this.intent='create';if(this.tutorial.steps.length){this.player=new TutorialPlayer(this.tutorial.steps);this.player.paused=true;this.mode='review-step';}else this.mode='setup-new';return true;}
-    if(this.mode==='library'){
-      if(id==='open-tutorial')void this.openSelected();
-      if(id==='library-next')this.libraryIndex=(this.libraryIndex+1)%this.library.length;
-      if(id==='library-prev')this.libraryIndex=(this.libraryIndex+this.library.length-1)%this.library.length;
-      return true;
-    }
+    if(this.mode==='library')return true;
     if(id==='setup-ready'){
       if(!this.tutorial.setup.trim()){this.tutorial.setup='Start with the same size materials and orientation. Point A is the near-left corner of the starting work area; point B is along its near edge to the right. Use these same physical landmarks when playing.';this.changed();}
       this.mode='start';return true;
@@ -538,7 +523,7 @@ export class TutorialGuide extends HandGuide {
       const options=['left','right','both'],step=this.player.step;step.guide_hands=options[(options.indexOf(step.guide_hands)+1)%3];step.reviewed=false;step.acceptance=null;this.changed();return true;
     }
     if(this.mode==='review-options'&&['verify','cue','removeCue','hand'].includes(id)){this.mode='review-step';return false;}
-    if(id==='discard-confirm'){this.endpoint.interrupt();this.discardReturn=this.mode;this.mode='confirm-discard';this.narrator?.pause();return true;}
+    if(id==='discard-confirm'){this.endpoint.interrupt();this.mode='confirm-discard';this.narrator?.pause();return true;}
     if(id==='keep-take'){this.homeAfterSave=false;this.mode='capture-paused';return true;}
     if(id==='discard-take'){this.mode='capture-paused';this.action('hand');return true;}
     if(id==='toggle-practice'){this.followStyle=this.followStyle==='loop'?'guided':'loop';return true;}

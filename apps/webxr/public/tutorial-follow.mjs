@@ -6,16 +6,12 @@ export const MAX_SAMPLE_GAP_MS=200;
 // This is a prototype tuning value, not measured headset accuracy.
 const MIN_GATE_MOVEMENT_FRACTION=.6;
 export function requiredHands(step){
-  const choice=step.guide_hands;
-  if(choice==='left'||choice==='right')return [choice];
-  if(choice==='both')return ['left','right'];
   // Both is the default, including legacy recordings. Missing tracking never
   // silently reduces the required hands.
-  return ['left','right'];
+  return ['left','right'].includes(step.guide_hands)?[step.guide_hands]:['left','right'];
 }
 export function guidanceReadiness(step){
   const hands=requiredHands(step);
-  if(!hands.length)return {ready:false,message:'Choose required hands (Left, Right or Both), then review this step.'};
   if(!step.frames?.length)return {ready:false,message:'Re-record this step: no motion samples are available.'};
   let prior=null;
   for(const frame of step.frames){
