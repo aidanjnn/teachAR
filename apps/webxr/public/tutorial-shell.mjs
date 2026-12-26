@@ -20,7 +20,7 @@ export function mountTutorialShell(guide,{isActive,tell}){
     const info=document.createElement('div'),title=document.createElement('strong'),meta=document.createElement('p'),button=document.createElement('button');
     title.textContent=t.title;meta.textContent=`${t.steps.length} recordings · ${t.completion?'Ready to follow':'Draft — needs review'}`;
     button.textContent='Open tutorial';button.dataset.tutorialEdit='';button.disabled=isActive();
-    button.onclick=()=>run(async()=>{await guide.replaceTutorial(validateTutorial(await findTutorial(t.id)));$('tutorial-instructions').value=guide.tutorial.steps.map(s=>s.instruction).join('\n');show('tutorial-detail');$('selected-tutorial-title').textContent=guide.tutorial.title;$('selected-tutorial-summary').textContent=`${guide.tutorial.steps.length} steps · ${guide.tutorial.completion?'Ready to follow':'Draft — needs review'}`;});
+    button.onclick=()=>run(async()=>{const previous=guide.tutorial.id;await guide.replaceTutorial(validateTutorial(await findTutorial(t.id)));if(guide.tutorial.id!==previous)$('tutorial-instructions').value=guide.tutorial.steps.map(s=>s.instruction).join('\n');show('tutorial-detail');$('selected-tutorial-title').textContent=guide.tutorial.title;$('selected-tutorial-summary').textContent=`${guide.tutorial.steps.length} steps · ${guide.tutorial.completion?'Ready to follow':'Draft — needs review'}`;});
     info.append(title,meta);row.append(info,button);host.append(row);
    }
    $('library-status').textContent=host.children.length?'':'No recordings yet. Create a tutorial to start.';

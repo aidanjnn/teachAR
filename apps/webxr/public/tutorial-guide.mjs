@@ -129,7 +129,10 @@ export class TutorialGuide extends HandGuide {
       if(narration&&trimEnd!==null&&trimEnd>=1000&&trimEnd<rawStep.duration_ms)narration=trimStep({...rawStep,narration},0,trimEnd).narration;
       step.narration=narration;step.narration_issue=issue;if(issue)step.acceptance=null;
       try{await initialSave;if(tutorial!==this.tutorial||!tutorial.steps.includes(step))return;if(hasAudio)await this.changed();}catch{saveFailed();}
-      if(this.stepByStep&&!final&&generation===this.takeGeneration&&this.activeSession&&this.mode==='saving-step'){this.mode=this.homeAfterSave?'home':'step-ready';this.homeAfterSave=false;this.note='Step saved. Return to the rest rings for the next recording.';this.onChange?.();}
+      if(this.stepByStep&&!final&&generation===this.takeGeneration&&this.activeSession&&this.mode==='saving-step'){
+        const saved=this.saveStatus!=='failed';this.mode=saved&&this.homeAfterSave?'home':'step-ready';this.homeAfterSave=false;
+        if(saved)this.note='Step saved. Return to the rest rings for the next recording.';this.onChange?.();
+      }
     })();this.segmentJobs.add(job);job.finally(()=>this.segmentJobs.delete(job));return true;
   }
   saveCurrentStep(cutoff){
