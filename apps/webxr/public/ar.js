@@ -449,7 +449,7 @@ hud.onclick=event=>{
 };
 hud.addEventListener('pointermove',event=>{if(!observation||session)return;const r=hud.getBoundingClientRect();observation.target(tutorialButton((event.clientX-r.left)/r.width,1-(event.clientY-r.top)/r.height,guide.uiButtons),'desktop');});
 hud.addEventListener('pointerleave',()=>{if(!session)observation?.target(null,'desktop');});
-document.addEventListener('visibilitychange',()=>{if(!visible()){pauseOnLeave();guide?.hide();observation?.suspend('hidden');if(!session)stopCamera();}observation?.observe({active:!!session,visible:visible()});});
+document.addEventListener('visibilitychange',()=>{if(!visible()){pauseOnLeave();guide?.hide();observation?.suspend('hidden');if(!session){stopCamera();if(voice?.active)voice.stop('Voice paused while the experience is hidden.');}}observation?.observe({active:!!session,visible:visible()});});
 window.addEventListener('pagehide',event=>{
   voice?.stop();feedbackAudio.close();pauseOnLeave();stopCamera();narrator?.disable();narrationPlayer?.stop();coach?.stop();observation?.suspend('session_ended');observation?.observe({active:false,visible:false});
   if(!event.persisted){telemetryDisposed=true;observation?.close();try{diagnostics?.dispose();void sentryConnection?.close();}catch{}}

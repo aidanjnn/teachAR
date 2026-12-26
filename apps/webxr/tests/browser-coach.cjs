@@ -67,6 +67,15 @@ const assert=require('node:assert/strict');
     assert.equal(publishes,1,'restarting at the same revision does not republish');
     await page.click('#coach-stop');
     await page.waitForFunction(()=>document.querySelector('#coach-mode').textContent==='idle');
+    // Live voice started outside AR must release the microphone when the tab is hidden, even mid-connection.
+    await page.route('**/api/coach-guides',route=>route.fulfill({contentType:'application/json',body:JSON.stringify({id:guideId,revision:1})}));
+    await page.route('**/api/live/sessions',()=>{});
+    await page.evaluate(()=>{const media=navigator.mediaDevices,original=media.getUserMedia.bind(media);media.getUserMedia=async c=>window.micStream=await original(c);});
+    await page.evaluate(()=>document.querySelector('#coach-start').click());
+    await page.waitForFunction(()=>window.micStream&&document.querySelector('#coach-mode').textContent==='connecting');
+    await page.evaluate(()=>{Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'));});
+    assert.deepEqual(await page.evaluate(()=>window.micStream.getTracks().map(track=>track.readyState)),['ended'],'a hidden tab must not keep listening');
+    assert.equal(await page.textContent('#coach-mode'),'idle');
     assert.ok(!JSON.stringify(coachBodies).includes('OPENAI'),'no provider material in requests');
     assert.deepEqual(errors,[]);
     console.log('browser-coach: text coach grounded on a published guide; step context follows the tutor.');
