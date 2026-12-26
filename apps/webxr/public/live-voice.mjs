@@ -14,10 +14,11 @@ export class LiveVoiceControls {
   const measuredMedia=async constraints=>{
    const generation=this.generation,stream=await (getUserMedia||((c)=>navigator.mediaDevices.getUserMedia(c)))(constraints);
    if(generation!==this.generation||!globalThis.AudioContext)return stream;
-   const context=new AudioContext();this.meterContext=context;await context.resume();
-   if(generation!==this.generation||this.meterContext!==context){void context.close().catch(()=>{});return stream;}
+   // The meter is decoration: a broken or stalled audio device must not hold back the microphone's owner.
+   try{const context=new AudioContext();this.meterContext=context;void context.resume().catch(()=>{});
    const analyser=context.createAnalyser();analyser.fftSize=256;const source=context.createMediaStreamSource(stream);source.connect(analyser);const data=new Float32Array(analyser.fftSize);
-   this.meterTimer=setInterval(()=>{analyser.getFloatTimeDomainData(data);this.inputLevel=this.active&&this.visible()?Math.sqrt(data.reduce((n,v)=>n+v*v,0)/data.length):0;},80);return stream;
+   this.meterTimer=setInterval(()=>{analyser.getFloatTimeDomainData(data);this.inputLevel=this.active&&this.visible()?Math.sqrt(data.reduce((n,v)=>n+v*v,0)/data.length):0;},80);}catch{/* no level display */}
+   return stream;
   };
   // The last action applied, from either path, with the utterance that carried it when the transcript did.
   this.recent=null;

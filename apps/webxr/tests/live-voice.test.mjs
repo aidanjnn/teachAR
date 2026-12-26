@@ -70,3 +70,14 @@ test('a failed or dropped start stays off: later navigation never reopens the mi
   states({mode:'text'});assert.equal(voice.active,false);guide.mode='home';await voice.observe();assert.equal(mics,1,'a dropped session waits for Enable');
  }finally{voice.stop();}
 });
+
+for(const [name,resume] of [['fails',()=>Promise.reject(Error('no audio device'))],['never starts',()=>new Promise(()=>{})]])test(`a level meter that ${name} neither blocks voice nor strands the microphone`,async t=>{
+ let stopped=0;const saved=globalThis.AudioContext;
+ globalThis.AudioContext=class{resume(){return resume();}createAnalyser(){return {getFloatTimeDomainData(){}};}createMediaStreamSource(){return {connect(){}};}async close(){}};
+ t.after(()=>{globalThis.AudioContext=saved;});
+ const runtime={sessionState:async()=>({status:'no-pairing'}),createCoach:options=>{let stream;return {connect:async()=>{stream=await options.getUserMedia({});return 'listening';},onState(){},onTranscript(){},onAnswer(){},onLiveError(){},dispose(){stream?.getTracks().forEach(track=>track.stop());}};}};
+ const voice=new LiveVoiceControls({mode:'home',epoch:1,tutorial:{id:'t',revision:1,steps:[]},notify(){}},{runtime,getUserMedia:async()=>({getTracks:()=>[{stop(){stopped++;}}]})});
+ void voice.start();await new Promise(r=>setImmediate(r));
+ const active=voice.state;voice.stop();
+ assert.equal(active,'listening');assert.equal(stopped,1);
+});
