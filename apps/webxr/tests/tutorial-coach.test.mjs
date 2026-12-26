@@ -181,3 +181,12 @@ test('live transcript deltas grow one caption per coach turn, even with the lear
     assert.equal(coach.state.listenRequested,true);
   }finally{Date.now=realNow;}
 });
+
+test('a step change while the coach is still starting coaches the step on screen',async()=>{
+  let release;const gate=new Promise(r=>{release=r;});
+  const {runtime,fetchImpl,calls}=fakeRuntime();
+  const coach=createTutorCoach({runtime,fetchImpl:async(url,init)=>{await gate;return fetchImpl(url,init);},storage:memoryStorage()});
+  const pending=coach.start(tutorial(),tutorial().steps[0],1);
+  coach.onStep(tutorial().steps[1],2);release();await pending;
+  assert.equal(calls.createCoach[0].context.currentStepId,'s2');assert.equal(calls.createCoach[0].context.stepRevision,2);
+});
