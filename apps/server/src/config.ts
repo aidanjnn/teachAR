@@ -57,7 +57,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env) {
   if (Boolean(result.data.TLS_CERT_FILE) !== Boolean(result.data.TLS_KEY_FILE)) throw new Error('Invalid server configuration: TLS_CERT_FILE/TLS_KEY_FILE');
   const values = result.data;
   return {
-    tls: values.TLS_CERT_FILE && values.TLS_KEY_FILE ? { certFile: resolve(values.TLS_CERT_FILE), keyFile: resolve(values.TLS_KEY_FILE) } : null,
+    tls: values.TLS_CERT_FILE && values.TLS_KEY_FILE ? { certFile: resolve(repositoryRoot, values.TLS_CERT_FILE), keyFile: resolve(repositoryRoot, values.TLS_KEY_FILE) } : null,
     pairing: { allowedOrigins: values.PAIRING_ORIGINS.split(',').map(value => value.trim()).filter(Boolean), allowUsbLoopback: values.ALLOW_USB_LOOPBACK === 'true' },
     host: values.HOST, port: values.PORT,
     dataDir: resolve(repositoryRoot, values.DATA_DIR),
