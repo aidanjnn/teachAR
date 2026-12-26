@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { RecordingSchema, type Tutorial } from '@trail/contracts';
+import { RecordingSchema, type Recording, type Tutorial } from '@trail/contracts';
 import { createAuthoringFixture } from '@trail/motion';
 import { createApp } from '../src/app.js';
 import { readConfig } from '../src/config.js';
@@ -110,6 +110,21 @@ it('ignores object folders whose first write never finished', async () => {
   expect(await new PrivateFiles(dir).ids('assets')).toEqual([]);
   const { frames: _frames, id: _id, ...metadata } = createAuthoringFixture();
   const created = await repo.createRecording(metadata); expect((await repo.pendingUploads()).map(upload => upload.id)).toEqual([created.id]);
+});
+
+it('reads back a maximum-length two-hand recording after finalizing it', { timeout: 20000 }, async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'trail-storage-')); dirs.push(dir);
+  const repo = new TutorialRepository(dir); const fixture = createAuthoringFixture();
+  const pose = { positionM: [-0.12345678901234568, 0.12345678901234568, -0.12345678901234568], orientationXyzw: [-0.18257418583505536, 0.3651483716701107, -0.5477225575051661, 0.7302967433402214] };
+  const hand = { status: 'valid', joints: Object.fromEntries(fixture.jointOrder.map(name => [name, pose])) };
+  const frames = Array.from({ length: 3600 }, (_, index) => ({ tMs: index * 1000 / 30, hands: { left: hand, right: hand }, head: null }));
+  const recording = { ...fixture, durationMs: 120_000, markers: [], frames } as unknown as Recording;
+  const { frames: _frames, ...metadata } = recording; const { id } = await repo.createRecording(metadata); recording.id = id;
+  let chunks = 0;
+  for (let start = 0; start < 3600; start += 180) { const part = recording.frames.slice(start, start + 180); await repo.upload(id, chunks++, part, digest(JSON.stringify(part))); }
+  const encoded = JSON.stringify(recording); expect(encoded.length).toBeGreaterThan(32 * 1024 * 1024);
+  await repo.finalizeRecording(id, chunks, digest(encoded));
+  expect((await repo.recording(id)).recording.frames).toHaveLength(3600);
 });
 
 it('preserves raw cross-language JSON hashes and serves bounded preload chunks', { timeout: 20000 }, async () => {
