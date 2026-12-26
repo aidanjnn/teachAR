@@ -70,7 +70,6 @@ export function mountWorkbench(root: HTMLElement) {
     node(root, '#target-summary').textContent = targets.map(target => `${target.side}: start ${target.startPose.positionM.map(n => n.toFixed(2)).join(', ')} m → checkpoint ${target.checkpointPose.positionM.map(n => n.toFixed(2)).join(', ')} m; ${target.motionGates.length} intermediate gates`).join(' | ');
     const approved = references.find(reference => reference.stepId === step.id);
     node(root, '#reference-state').textContent = approved ? approved.visibleOutcome : 'No approved view for this step. Visual inspection is unavailable until a view is reviewed.';
-    node<HTMLButtonElement>(root, '#review-reference').disabled = tutorial.status === 'ready' || dirty;
     node<HTMLImageElement>(root, '#reference-preview').hidden = true;
     node<HTMLInputElement>(root, '#reference-outcome').value = approved?.visibleOutcome ?? '';
     if (approved) {
@@ -226,7 +225,5 @@ export function mountWorkbench(root: HTMLElement) {
     socket.onclose = () => { renderSpectator(); if (spectatorActive) reconnect = setTimeout(connectSpectator, 3000); };
   }
   node(root, '#spectator-reconnect').addEventListener('click', connectSpectator);
-  const timer = setInterval(renderSpectator, 1000);
-  const dispose = () => { spectatorActive = false; clearInterval(timer); clearTimeout(codeTimer); clearTimeout(reconnect); socket?.close(); viewer?.dispose(); };
-  return dispose;
+  setInterval(renderSpectator, 1000);
 }

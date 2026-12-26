@@ -9,7 +9,6 @@ button:disabled { cursor: wait; opacity: .6; }
 .masthead { display: flex; align-items: center; gap: 28px; padding: 24px 5%; background: #fff; border-bottom: 1px solid #dce5eb; }
 .brand { display: flex; align-items: center; gap: 9px; font-size: 30px; font-weight: 750; letter-spacing: -1.2px; color: inherit; text-decoration: none; }
 .brand-mark { font-size: 48px; line-height: .65; color: #16738e; }
-.workspace-name { padding-left: 26px; border-left: 1px solid #dce5eb; font-size: 14px; }
 .masthead-links { display: flex; gap: 18px; font-size: 14px; padding-left: 26px; border-left: 1px solid #dce5eb; }
 .masthead-links a { color: #526b7b; text-decoration: none; }
 .masthead-links a[aria-current='page'] { color: #253b4b; font-weight: 600; }

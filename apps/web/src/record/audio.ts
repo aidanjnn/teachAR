@@ -56,7 +56,6 @@ export interface NarrationRecorder {
   readonly state: 'idle' | 'recording' | 'stopped';
   start(): Promise<void>;
   stop(): Promise<NarrationRecording>;
-  dispose(): void;
 }
 
 export function createNarrationRecorder(options: NarrationRecorderOptions): NarrationRecorder {
@@ -169,12 +168,6 @@ export function createNarrationRecorder(options: NarrationRecorderOptions): Narr
       if (finishing) return finishing;
       if (state !== 'recording') throw new NarrationError('not-recording', 'Nothing is recording.');
       return finish(null);
-    },
-    dispose() {
-      clearDurationTimer();
-      if (recorder && recorder.state !== 'inactive') { try { recorder.stop(); } catch { /* already stopped */ } }
-      stopTracks();
-      state = 'stopped';
     },
   };
 }

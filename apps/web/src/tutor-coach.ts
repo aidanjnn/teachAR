@@ -4,8 +4,6 @@
  * Provider keys never appear here: the runtime only posts an SDP offer to our own server.
  */
 export { createCoach } from './guide/coach.js';
-export type { CoachApi, CoachOptions, TranscriptEntry, LiveError } from './guide/coach.js';
-export type { CoachMode, CoachState } from './guide/coach-state.js';
 
 export type PairingStatus =
   | { status: 'no-pairing' }
