@@ -5,6 +5,7 @@ import {
 import fixtureTranscript from '../../../fixtures/narration-transcript.v1.json';
 import { createCoach, type CoachApi } from './guide/coach.js';
 import { createNarrationRecorder, NarrationError, type NarrationRecorder } from './record/audio.js';
+import { pairBrowser, sessionState } from './tutor-coach.js';
 import './style.css';
 import './voice-lab.css';
 
@@ -117,40 +118,23 @@ void refreshProvider();
 let pairedRole: string | null = null;
 const pairPanel = element('#pair-panel');
 const pairState = element('#pair-state');
+const pairingFetch: typeof fetch = (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(5000) });
 async function refreshPairing() {
-  try {
-    const response = await fetch('/api/session', { method: 'POST', cache: 'no-store', signal: AbortSignal.timeout(3000) });
-    if (response.status === 404) { pairPanel.hidden = true; pairedRole = null; return; }
-    pairPanel.hidden = false;
-    if (!response.ok) {
-      pairedRole = null;
-      setStatus(pairState, 'Pair this browser with an author code before recording, labeling, or coaching.', 'warn');
-      return;
-    }
-    const session = await response.json() as { role?: unknown };
-    pairedRole = typeof session.role === 'string' ? session.role : 'unknown';
-    setStatus(pairState, `Connected as ${pairedRole}.`, 'ok');
-  } catch {
-    pairPanel.hidden = false;
-    pairedRole = null;
-    setStatus(pairState, 'Pairing state unknown: the server did not answer.', 'warn');
-  }
+  const session = await sessionState(pairingFetch);
+  pairPanel.hidden = session.status === 'no-pairing';
+  pairedRole = session.status === 'paired' ? session.role : null;
+  if (session.status === 'paired') setStatus(pairState, `Connected as ${pairedRole}.`, 'ok');
+  else if (session.status === 'unpaired') setStatus(pairState, 'Pair this browser with an author code before recording, labeling, or coaching.', 'warn');
+  else if (session.status === 'unavailable') setStatus(pairState, `Pairing state unknown: ${session.message}`, 'warn');
 }
 element<HTMLFormElement>('#pair-form').addEventListener('submit', async event => {
   event.preventDefault();
   const input = element<HTMLInputElement>('#pair-code');
   setStatus(pairState, 'Pairing…');
-  try {
-    const response = await fetch('/api/pair', {
-      method: 'POST', headers: { 'content-type': 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(5000),
-      body: JSON.stringify({ code: input.value, client: 'browser' }),
-    });
-    if (!response.ok) throw new Error(response.status === 401 ? 'Code not accepted. Codes are single-use and expire after five minutes.' : `Pairing failed (${response.status})`);
-    input.value = '';
-    await refreshPairing();
-  } catch (error) {
-    setStatus(pairState, error instanceof Error ? error.message : 'Pairing failed.', 'warn');
-  }
+  const result = await pairBrowser(input.value, pairingFetch);
+  if (!result.ok) { setStatus(pairState, result.message, 'warn'); return; }
+  input.value = '';
+  await refreshPairing();
 });
 void refreshPairing();
 
