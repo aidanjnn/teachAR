@@ -353,31 +353,35 @@ element('#coach-connect').addEventListener('click', async () => {
   stepRevision = 0;
   stepNumberByRevision.clear();
   stepNumberByRevision.set(0, stepsSelect.selectedIndex + 1);
-  coach = createCoach({ context: buildContext(), audioSink: element<HTMLAudioElement>('#coach-audio') });
+  const active = coach = createCoach({ context: buildContext(), audioSink: element<HTMLAudioElement>('#coach-audio') });
+  let liveError = 'Live coach unavailable; using text answers.';
   coach.onState(state => renderMode(state.mode, state.liveClosed ? 'Live session ended; text answers continue.' : ''));
   coach.onTranscript(entry => {
     if (entry.stale) { element('#coach-note').textContent = 'Step changed; the previous spoken answer was cut off. Ask again.'; return; }
     appendLog(entry.role, entry.delta, entry.stepRevision);
   });
-  coach.onLiveError(error => { element('#coach-note').textContent = `Live session error: ${error.code}`; });
+  coach.onLiveError(error => { liveError = error.message; element('#coach-note').textContent = liveError; });
   coach.onAnswer(answer => {
     element('#coach-answer').textContent = answer.answer;
     element('#coach-source').textContent = `${answer.source}${answer.model ? ` (${answer.model})` : ''}`;
   });
   renderMode('connecting');
-  const mode = await coach.connect();
-  const textNote = pairedRole ? 'Paired server: these steps are not a saved guide, so answers use the local fallback.' : 'Live coach unavailable; using text answers.';
+  const mode = await active.connect();
+  if (coach !== active) return;
+  const textNote = `${liveError}${pairedRole ? ' Paired server: these steps are not a saved guide, so answers use the local fallback.' : ''}`;
   renderMode(mode, mode === 'text' ? textNote : '');
 });
 askButton.addEventListener('click', () => { coach?.ask(); });
 askTextButton.addEventListener('click', async () => {
   const question = element<HTMLInputElement>('#question').value.trim();
-  if (!coach || !question || askInFlight) return;
+  const active = coach;
+  if (!active || !question || askInFlight) return;
   askInFlight = true;
-  renderMode(coach.state.mode);
-  const answer = await coach.askText(question);
+  renderMode(active.state.mode);
+  const answer = await active.askText(question);
   askInFlight = false;
-  renderMode(coach.state.mode);
+  renderMode(coach?.state.mode ?? 'idle');
+  if (coach !== active) return;
   if (!answer) element('#coach-answer').textContent = 'Answer dropped: the step changed before it arrived.';
 });
 element('#coach-repeat').addEventListener('click', () => {
