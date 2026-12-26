@@ -112,6 +112,10 @@ importers:
       three:
         specifier: 0.186.0
         version: 0.186.0
+    devDependencies:
+      iwer:
+        specifier: 2.10.0
+        version: 2.10.0
 
   packages/contracts:
     dependencies:
@@ -862,6 +866,9 @@ packages:
     resolution: {integrity: sha512-zymm5+u+sCsSWyD9qNaejV3DFvhCKclKdizYaJUuHA83RLjb7nSuGnddCHGv0hk+KY7BMAlsWeK4Ueg6EV6XQg==}
     engines: {node: '>=8'}
 
+  iwer@2.10.0:
+    resolution: {integrity: sha512-PPra8HpXayKegQtOF/FonGl+/k7R85Qllh+XzVmtx8PCcpdbgKiOaCegS0ZaCGFD0d4+5pJp4m6ZoTV0JxClmA==}
+
   json-schema-ref-resolver@3.0.0:
     resolution: {integrity: sha512-hOrZIVL5jyYFjzk7+y7n5JDzGlU8rfWDuYyHwGa2WA8/pcmMHezp2xsVwxrebD/Q9t8Nc5DboieySDpCp4WG4A==}
 
@@ -1302,6 +1309,9 @@ packages:
         optional: true
       jsdom:
         optional: true
+
+  webxr-layers-polyfill@1.1.0:
+    resolution: {integrity: sha512-GqWE6IFlut8a1Lnh9t1RPnOXud1rZ7wLPvWp7mqTDOYtgorXqlNMhEnI9EqjU33grBx0v3jm0Oc13opkAdmgMQ==}
 
   why-is-node-running@2.3.0:
     resolution: {integrity: sha512-hUrmaWBdVDcxvYqnyh09zunKzROWjbZTiNy8dBEjkS7ehEDQibXJ7XvlmtbwuTclUiIyN+CyXQD4Vmko8fNm8w==}
@@ -1944,6 +1954,11 @@ snapshots:
 
   is-fullwidth-code-point@3.0.0: {}
 
+  iwer@2.10.0:
+    dependencies:
+      gl-matrix: 3.4.4
+      webxr-layers-polyfill: 1.1.0
+
   json-schema-ref-resolver@3.0.0:
     dependencies:
       dequal: 2.0.3
@@ -2285,6 +2300,10 @@ snapshots:
       '@types/node': 22.20.4
     transitivePeerDependencies:
       - msw
+
+  webxr-layers-polyfill@1.1.0:
+    dependencies:
+      gl-matrix: 3.4.4
 
   why-is-node-running@2.3.0:
     dependencies:

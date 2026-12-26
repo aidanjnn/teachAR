@@ -37,6 +37,7 @@ pnpm exec playwright install chromium
 pnpm test:e2e --reporter=list,html
 pnpm setup:webxr
 pnpm test:webxr
+pnpm test:simulation
 # With actionlint 1.7.12 installed:
 actionlint
 ```
@@ -47,6 +48,14 @@ The browser job prepares the WebXR Python environment and verified Three.js asse
 with `pnpm setup:webxr`, then runs `pnpm test:webxr`. This covers Node/Python tests
 and synthetic Chromium workflows on an owned temporary server. Provider
 credentials are disabled and runtime data is temporary. No live tutor is reused.
+
+The simulation job builds the app and runs `pnpm test:simulation`. An emulated Quest 3
+([IWER](https://github.com/meta-quest/immersive-web-emulation-runtime), a development
+dependency) operates `/tutorial`, served by the real Trail API with mock providers,
+using tracked hands and pinches only. The scenarios cover recording, following at
+another position and heading, interruptions, editing, storage failures and spoken
+commands; a local WebRTC peer replaces the voice provider. Run one with
+`pnpm test:simulation voice`.
 
 The quality job builds WebXR assets alongside shared packages and the desktop/API.
 Unity/C# editor, APK, native harness and static GUID gates have been removed with

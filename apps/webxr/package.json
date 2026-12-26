@@ -9,10 +9,14 @@
     "start": "sh start.sh",
     "build": "node prepare-vendor.mjs",
     "test": "sh test-all.sh",
+    "test:simulation": "node tests/simulation/run.mjs",
     "quest:open": "sh launch-ar.sh tutorial"
   },
   "dependencies": {
     "three": "0.186.0",
     "@sentry/browser": "10.75.0"
+  },
+  "devDependencies": {
+    "iwer": "2.10.0"
   }
 }

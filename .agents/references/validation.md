@@ -12,7 +12,8 @@ and [AGENTS.md](../../AGENTS.md). Quest Browser / WebXR is the product runtime.
 | Shared schemas/math | Contract corpus, golden math fixtures and `pnpm validate:fixtures` |
 | Desktop/backend integration | Build first, then `pnpm test:e2e` |
 | WebXR app, local server, launch/vendor paths | `pnpm setup:webxr`, then `pnpm test:webxr` |
-| Whole foundation / PR preparation / signoff | All four: check, fixtures, desktop e2e and WebXR suite |
+| Headset flow, placement, capture, voice or storage behavior | Build first, then `pnpm test:simulation [scenario]` |
+| Whole foundation / PR preparation / signoff | All five: check, fixtures, desktop e2e, WebXR suite and simulated headset |
 | GitHub workflow | actionlint and the applicable commands invoked by CI |
 
 Setup requires pinned Node/pnpm, Python 3.12+ and `pnpm exec playwright install chromium`.
@@ -27,7 +28,7 @@ never weaken schema, tracking, security or freshness checks to make them green.
 ## Claims and readiness
 
 - **Automated:** typechecks, unit/API tests, builds, source/link/workflow checks.
-- **Synthetic browser:** mock hands/media/providers; cannot establish device accuracy.
+- **Synthetic browser:** mock hands/media/providers, including the emulated headset; cannot establish device accuracy.
 - **Live provider:** actual service, input provenance, response/failure and latency.
 - **Headset/human:** Quest model/OS/browser, origin, revision, scenario, observations
   and unresolved issues. Follow [device acceptance](../../docs/device-check.md).
