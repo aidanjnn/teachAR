@@ -42,10 +42,8 @@ describe('CoachGuideStore', () => {
     const recovered = new CoachGuideStore(dir);
     await recovered.recover();
     const guide = await recovered.get(first.id);
-    expect(guide).toMatchObject({ id: first.id, revision: 2, sourceId: 'browser-tutorial-7', title: 'Record player, take two' });
-    expect(guide?.steps.map(step => step.id)).toEqual(['p1', 'p2']);
-    expect(recovered.asCoachSource(guide!)).toEqual({
-      id: first.id, revision: 2, status: 'ready', title: 'Record player, take two', layoutNotes: publishBody.layoutNotes,
+    expect(guide).toMatchObject({
+      id: first.id, revision: 2, sourceId: 'browser-tutorial-7', title: 'Record player, take two', layoutNotes: publishBody.layoutNotes,
       steps: publishBody.steps,
     });
     const republished = await recovered.publish(publishBody);

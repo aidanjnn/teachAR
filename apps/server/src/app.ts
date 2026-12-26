@@ -75,12 +75,7 @@ export async function createApp(
     const coachGuides = new CoachGuideStore(config.dataDir);
     await coachGuides.recover();
     const primary = resolveTutorial;
-    resolveTutorial = async id => {
-      const stored = await primary(id);
-      if (stored) return stored;
-      const guide = await coachGuides.get(id);
-      return guide ? coachGuides.asCoachSource(guide) : null;
-    };
+    resolveTutorial = async id => (await primary(id)) ?? coachGuides.get(id);
     await registerCoachGuideRoutes(app, coachGuides, options.auth);
     relay.bindTutorials(repository);
     await registerStorageRoutes(app, repository, options.auth);
@@ -95,6 +90,11 @@ export async function createApp(
     const unsubscribe = relay.subscribe(() => inspection.guideChanged(auth.sessionId));
     await registerInspectionRoutes(app, { coordinator: inspection, authorizeLearner: request => auth.authorize(request, { roles: ['learner'], sessionId: auth.sessionId }) });
     app.addHook('onClose', async () => { unsubscribe(); inspection.close(); });
+  } else {
+    // Without pairing the loopback bind is the only guard; a rebound DNS name must not reach paid provider routes.
+    app.addHook('onRequest', async (request, reply) => {
+      if (!['127.0.0.1', 'localhost', '[::1]'].includes(request.hostname)) return reply.code(403).send({ error: 'Loopback requests only.' });
+    });
   }
   app.get('/api/health', async (_request, reply) => {
     const writable = await storageWritable(config.dataDir);

@@ -2,13 +2,11 @@ import { CoachContextSchema, describeStepChange, type CoachContext, type LiveSte
 import type { LiveControlChannel } from './provider.js';
 
 export interface LiveSessionRecord {
-  sessionId: string;
   context: CoachContext;
   /** Highest client generation applied; older or equal updates never move the model backwards. */
   generation: number;
-  createdAt: number;
   control: LiveControlChannel | null;
-  expiry: ReturnType<typeof setTimeout> | null;
+  expiry: ReturnType<typeof setTimeout>;
   /** The one spoken greeting has been requested; later requests are no-ops. */
   greeted: boolean;
 }
@@ -18,8 +16,7 @@ export type StepUpdateResult = { ok: true; context: CoachContext; pushed: boolea
 export class LiveSessionRegistry {
   private readonly sessions = new Map<string, LiveSessionRecord>();
   private counter = 0;
-  constructor(private readonly options: { now?: () => number; ttlMs?: number; maxSessions?: number } = {}) {}
-  private now() { return (this.options.now ?? Date.now)(); }
+  constructor(private readonly options: { ttlMs?: number; maxSessions?: number } = {}) {}
   private get ttl() { return this.options.ttlMs ?? 30 * 60_000; }
   get size() { return this.sessions.size; }
 
@@ -32,8 +29,8 @@ export class LiveSessionRegistry {
     }
     // Every session ends after ttlMs even if no request arrives; this runtime adapter may own a timer (the pure reducers may not).
     const expiry = setTimeout(() => { this.close(sessionId); }, this.ttl);
-    expiry.unref?.();
-    this.sessions.set(sessionId, { sessionId, context, generation: 0, createdAt: this.now(), control, expiry, greeted: false });
+    expiry.unref();
+    this.sessions.set(sessionId, { context, generation: 0, control, expiry, greeted: false });
     control?.onClose(() => { this.forget(sessionId); });
     control?.onError(() => { this.close(sessionId); });
   }
@@ -73,7 +70,7 @@ export class LiveSessionRegistry {
   private forget(sessionId: string) {
     const record = this.sessions.get(sessionId);
     if (!record) return;
-    if (record.expiry) clearTimeout(record.expiry);
+    clearTimeout(record.expiry);
     this.sessions.delete(sessionId);
   }
 

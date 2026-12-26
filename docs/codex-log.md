@@ -1613,3 +1613,9 @@ claim: 14 focused provider/prompt tests and server build passed.
 - **Request:** find and fix repository issues, clean up, and deliver through reviewed PRs.
 - **Change:** a `.env` copied from `.env.example` no longer stops the vision service (blank `OPENAI_API_KEY`/`VISION_MODEL` now count as unset, still required for `VISION_PROVIDER=openai`) or `pnpm start:headset` (the template no longer pins `PORT` and `ALLOW_USB_LOOPBACK` over that launcher's defaults). Removed template variables that nothing reads, corrected current docs that contradicted the code, and marked two early WebXR notes as historical.
 - **Evidence:** both failures reproduced before the change; afterwards `start-headset.mjs` and the built vision service answered with a copied template, and a vision test reads the template directly. No live provider or headset run.
+
+### 2026-12-26 — Server storage, limits and configuration fixes
+
+- **Request:** same repository-wide review and fix pass; server, vision and contracts scope.
+- **Change:** a storage folder left behind by a failed first write no longer stops startup or empties a library; recordings between 32 and 64 MiB of JSON can be read back after finalizing, matching the documented storage limit; an API without pairing accepts loopback hosts only; relative TLS paths resolve from the repository root like `DATA_DIR`; expired label deadlines report `timeout`. Removed the coach-guide adapter, a duplicate JSON parser, unused live-session fields and duplicated WAV header checks.
+- **Evidence:** each fix has a regression that failed first, including a full 3,600-frame two-hand recording. No live provider, TLS certificate or headset run.

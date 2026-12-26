@@ -20,10 +20,6 @@ export const LABEL_TIMEOUT_MS = 15_000;
 /** Client events the untrusted browser data channel may send. Context, instructions and session updates come only from the server. */
 export const BROWSER_CLIENT_EVENTS = ['session.input_audio.mute', 'session.input_audio.unmute', 'session.close', 'response.item.create', 'response.create'];
 
-export function isTimeoutError(error: unknown): boolean {
-  return error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError');
-}
-
 export function buildLiveSessionParams(
   context: CoachContext, sdp: string, models: Pick<OpenAiProviderOptions, 'liveModel' | 'liveBackendModel' | 'liveVoice'>,
 ): LiveCreateParams {
@@ -72,18 +68,19 @@ export function createOpenAiProvider(options: OpenAiProviderOptions): AiProvider
     },
     async label(request: LabelRequest, signal: AbortSignal): Promise<LabelResult> {
       const fail = (code: LabelFailure['code'], message: string) => fallbackLabels(request, { code, message });
+      const deadline = AbortSignal.any([signal, AbortSignal.timeout(labelTimeoutMs)]);
       try {
         const parsed = await options.gateway.parseJson({
           model: options.textModel, ...buildLabelPrompt(request), schema: LabelModelOutputSchema, schemaName: 'segment_labels',
-          maxOutputTokens: 1_500, signal: AbortSignal.any([signal, AbortSignal.timeout(labelTimeoutMs)]),
+          maxOutputTokens: 1_500, signal: deadline,
         });
         if (parsed.status === 'refusal') return fail('refusal', 'The model declined to label this recording');
         if (parsed.status === 'incomplete') return fail('incomplete', `The model stopped early (${parsed.reason})`);
         if (parsed.status === 'unparsed') return fail('invalid_output', 'The model returned no parsable labels');
         const validated = validateLabelOutput(request, parsed.parsed);
         return validated.ok ? modelLabels(validated.labels, options.textModel) : fallbackLabels(request, validated.failure);
-      } catch (error) {
-        return isTimeoutError(error) ? fail('timeout', `Labeling exceeded ${labelTimeoutMs} ms`) : fail('provider_unavailable', 'The labeling provider failed');
+      } catch {
+        return deadline.aborted ? fail('timeout', `Labeling exceeded ${labelTimeoutMs} ms`) : fail('provider_unavailable', 'The labeling provider failed');
       }
     },
     async coachText(request: CoachRequest, signal: AbortSignal): Promise<CoachAnswer> {

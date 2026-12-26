@@ -1,5 +1,6 @@
 import { z } from 'zod';
-export const MAX_CONTRACT_JSON_CHARS = 32 * 1024 * 1024;
+// Matches the 64 MiB recording limit so every finalized recording stays readable.
+export const MAX_CONTRACT_JSON_CHARS = 64 * 1024 * 1024;
 /** Strict JSON entrypoint: duplicate keys, nonfinite exponents and excessive nesting fail before Zod. */
 export function parseContractJson<T>(schema: z.ZodType<T>, text: string): T {
   if (typeof text !== 'string' || text.length > MAX_CONTRACT_JSON_CHARS) throw new Error('JSON input is null or too large');

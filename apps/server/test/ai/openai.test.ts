@@ -54,6 +54,11 @@ describe('openai provider labels', () => {
     expect((await thrown.label(labelRequest, signal)).failure?.code).toBe('provider_unavailable');
     const slow = createOpenAiProvider({ ...models, labelTimeoutMs: 20, gateway: gateway({ parseJson: hang }) });
     expect((await slow.label(labelRequest, signal)).failure?.code).toBe('timeout');
+    // The SDK reports an aborted request as a plain Error, not the signal's TimeoutError.
+    const aborted = createOpenAiProvider({ ...models, labelTimeoutMs: 20, gateway: gateway({
+      parseJson: (input => new Promise((_, reject) => { input.signal.addEventListener('abort', () => reject(new Error('Request was aborted.'))); })) as OpenAiGateway['parseJson'],
+    }) });
+    expect((await aborted.label(labelRequest, signal)).failure?.code).toBe('timeout');
   });
 });
 

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { HealthSchema } from '@trail/contracts';
 import { createApp } from '../src/app.js';
-import { readConfig } from '../src/config.js';
+import { readConfig, repositoryRoot } from '../src/config.js';
 
 const directories: string[] = [];
 afterEach(async () => { await Promise.all(directories.splice(0).map(path => rm(path, { recursive: true, force: true }))); });
@@ -43,6 +43,23 @@ describe('local scaffold server', () => {
       expect((await app.inject('/api/tutorials')).statusCode).toBe(404);
       expect((await app.inject('/.env')).body).not.toContain('do-not-serve');
     } finally { await app.close(); }
+  });
+  it('rejects non-loopback hosts when pairing is off', async () => {
+    const app = await createApp(readConfig({ DATA_DIR: await temp() }));
+    try {
+      for (const url of ['/api/health', '/api/voice/commands/status', '/api/coach']) {
+        const method = url === '/api/health' ? 'GET' : 'POST';
+        expect((await app.inject({ method, url, headers: { host: 'attacker.example:3001' } })).statusCode).toBe(403);
+      }
+      for (const host of ['127.0.0.1:3001', 'localhost:3001', '[::1]:3001']) expect((await app.inject({ url: '/api/health', headers: { host } })).statusCode).toBe(200);
+    } finally { await app.close(); }
+  });
+  it('resolves relative TLS paths from the repository root', () => {
+    const cwd = process.cwd(); process.chdir(tmpdir());
+    try {
+      expect(readConfig({ TLS_CERT_FILE: 'certs/cert.pem', TLS_KEY_FILE: 'certs/key.pem' }).tls)
+        .toEqual({ certFile: join(repositoryRoot, 'certs/cert.pem'), keyFile: join(repositoryRoot, 'certs/key.pem') });
+    } finally { process.chdir(cwd); }
   });
   it.each([{ PORT: '0' }, { PORT: '65536' }, { HOST: '0.0.0.0' }, { AI_PROVIDER: 'live' }, { HAPTICS_DRIVER: 'serial' }])('fails explicitly for unsupported configuration %j', env => {
     expect(() => readConfig(env)).toThrow('Invalid server configuration');
