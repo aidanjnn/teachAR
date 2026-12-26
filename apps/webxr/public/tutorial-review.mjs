@@ -2,7 +2,7 @@ import {findTutorial,wasTutorialDeleted} from './tutorial-store.mjs';
 import {guidanceReadiness} from '/tutorial-follow.mjs';
 import * as THREE from '/vendor/three.module.js';
 import {HandGuide} from '/hand-guide.mjs';
-import {newTutorial,prepareStep,parseTutorialJSON,validateTutorial,trimStep,TutorialPlayer,MAX_FILE_BYTES,learningReadiness,authoringReadiness,finishTutorial} from '/tutorial-core.mjs';
+import {newTutorial,prepareStep,parseTutorialJSON,validateTutorial,trimStep,TutorialPlayer,MAX_FILE_BYTES,learningReadiness,authoringReadiness} from '/tutorial-core.mjs';
 import {NarrationPlayback} from '/narration.mjs';
 import {draftFromNarration} from '/narration-labels.mjs';
 import {polishStep,generateInstructionVoice} from '/instruction-voice.mjs';
@@ -26,6 +26,10 @@ export function syntheticTutorial(){
   return tutorial;
 }
 
+export function downloadJSON(name,text){
+  const url=URL.createObjectURL(new Blob([text],{type:'application/json'})),a=document.createElement('a');
+  a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
 export function mountReview(guide,{isActive,tell}){
   const $=id=>document.getElementById(id);
   let selected=0,player=null,renderer=null,scene,camera,ghosts,foldPreview,previous=0,sourceStep=null;
@@ -225,14 +229,10 @@ export function mountReview(guide,{isActive,tell}){
   $('download-tutorial').onclick=()=>{
     try{const data=validateTutorial(guide.tutorial),text=JSON.stringify(data);
       if(new TextEncoder().encode(text).byteLength>MAX_FILE_BYTES)throw Error('Tutorial exceeds the download size limit.');
-      const url=URL.createObjectURL(new Blob([text],{type:'application/json'})),a=document.createElement('a');
-      a.href=url;a.download='trail-tutorial.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+      downloadJSON('trail-tutorial.json',text);
     }catch(e){status(e.message);}
   };
-  $('download-diagnostics').onclick=()=>{
-    const url=URL.createObjectURL(new Blob([JSON.stringify(guide.exportDiagnostics(),null,2)],{type:'application/json'})),a=document.createElement('a');
-    a.href=url;a.download='trail-tutorial-diagnostics.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
-  };
+  $('download-diagnostics').onclick=()=>downloadJSON('trail-tutorial-diagnostics.json',JSON.stringify(guide.exportDiagnostics(),null,2));
   let wasActive=false;
   function animate(time){
     const active=isActive();if(active!==wasActive){wasActive=active;if(!active)sourceStep=null;renderList();}
