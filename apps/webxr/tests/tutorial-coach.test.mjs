@@ -120,6 +120,15 @@ test('another tutorial does not cancel a session that is still connecting',async
   assert.equal(coach.mode,'listening');assert.equal(calls.dispose,0);
 });
 
+test('a session that fails to connect after the tutorial changed leaves no text coach for the old one',async()=>{
+  const {runtime,fetchImpl,calls}=fakeRuntime();let connect;
+  const create=runtime.createCoach;runtime.createCoach=options=>Object.assign(create(options),{connect:()=>new Promise(resolve=>{connect=resolve;})});
+  const coach=createTutorCoach({runtime,fetchImpl,storage:memoryStorage()});
+  const starting=coach.start(tutorial(),tutorial().steps[0],1);while(!connect)await new Promise(r=>setTimeout(r));
+  coach.onStep({id:'other-tutorial-step'},2);connect('text');const result=await starting;
+  assert.equal(result.mode,'idle');assert.equal(coach.active,false);assert.equal(calls.dispose,1);
+});
+
 test('an unpaired browser gets a reason instead of a coach, and pairing clears it',async()=>{
   const {runtime,fetchImpl,calls}=fakeRuntime({session:{status:'unpaired',message:'Pair first'}});
   const coach=createTutorCoach({runtime,fetchImpl,storage:memoryStorage()});

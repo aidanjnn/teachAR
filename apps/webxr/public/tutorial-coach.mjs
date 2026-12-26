@@ -121,13 +121,17 @@ export function createTutorCoach({runtime=null,fetchImpl=(input,init)=>fetch(inp
     state.mode='connecting';emit();
     let mode='text';
     try{mode=await created.connect();}catch(e){if(api===created)state.error=e?.message||'Coach did not start.';}
-    if(api===created&&!cancelled()){state.mode=mode;emit();}
+    if(api===created&&!cancelled()){
+      // Without a live session nothing restarts the coach, so one for a tutorial no longer open is released here.
+      if(mode==='text'&&!stepIds.has(currentStep.id))stop();
+      else{state.mode=mode;emit();}
+    }
     return snapshot();
   }
   function onStep(step,currentEpoch){
     epoch=currentEpoch;currentStep=step;if(!api)return;
     // After live voice drops, a text coach can outlive its tutorial; it must not answer for, or block, another one.
-    // A session still connecting is left alone: LiveVoiceControls restarts it for the open tutorial.
+    // A session still connecting is left alone: start() releases it if it fails, LiveVoiceControls restarts it if it connects.
     if(!stepIds.has(step.id)){if(state.mode!=='connecting')stop();return;}
     api.setStep(step.id,Math.max(0,Math.floor(currentEpoch||0)));
   }
