@@ -49,7 +49,7 @@ export function createTutorCoach({runtime=null,fetchImpl=(input,init)=>fetch(inp
     const text=String(entry.delta||''),now=Date.now();
     if(entry.role==='coach'){const continues=captionStreaming&&!entry.source&&now-captionAt<CAPTION_GAP_MS;state.caption=continues?state.caption+text:text;captionStreaming=!entry.source;captionAt=now;}
     // The learner's words trail their speech: a straggler within a second of a coach delta does not split the answer; a later question does.
-    else if(now-captionAt>=LEARNER_TURN_MS)captionStreaming=false,stepIds=null;
+    else if(now-captionAt>=LEARNER_TURN_MS)captionStreaming=false;
     for(const h of captionHandlers)h(entry);
   };
   async function load(){
@@ -127,7 +127,8 @@ export function createTutorCoach({runtime=null,fetchImpl=(input,init)=>fetch(inp
   function onStep(step,currentEpoch){
     epoch=currentEpoch;currentStep=step;if(!api)return;
     // After live voice drops, a text coach can outlive its tutorial; it must not answer for, or block, another one.
-    if(!stepIds.has(step.id))return stop();
+    // A session still connecting is left alone: LiveVoiceControls restarts it for the open tutorial.
+    if(!stepIds.has(step.id)){if(state.mode!=='connecting')stop();return;}
     api.setStep(step.id,Math.max(0,Math.floor(currentEpoch||0)));
   }
   function onAttempt(){if(!api)return;attemptId=uuid();api.setAttempt(attemptId);}

@@ -102,6 +102,24 @@ test('a text coach left from another tutorial steps aside instead of breaking gu
   assert.equal(coach.active,false);assert.equal(coach.tutorialId,null);assert.equal(calls.dispose,1);
 });
 
+test('step changes still reach a live coach after the learner has spoken',async()=>{
+  const {runtime,fetchImpl,calls}=fakeRuntime({connectMode:'listening'});
+  const coach=createTutorCoach({runtime,fetchImpl,storage:memoryStorage(),continuous:true});
+  await coach.start(tutorial(),tutorial().steps[0],1);
+  coachApi()._handlers.transcript.forEach(h=>h({role:'learner',delta:'next step.',stale:false}));
+  coach.onStep(tutorial().steps[1],2);
+  assert.deepEqual(calls.setStep,[['s2',2]]);assert.equal(coach.mode,'listening');
+});
+
+test('another tutorial does not cancel a session that is still connecting',async()=>{
+  const {runtime,fetchImpl,calls}=fakeRuntime();let connect;
+  const create=runtime.createCoach;runtime.createCoach=options=>Object.assign(create(options),{connect:()=>new Promise(resolve=>{connect=resolve;})});
+  const coach=createTutorCoach({runtime,fetchImpl,storage:memoryStorage()});
+  const starting=coach.start(tutorial(),tutorial().steps[0],1);while(!connect)await new Promise(r=>setTimeout(r));
+  coach.onStep({id:'other-tutorial-step'},2);connect('listening');await starting;
+  assert.equal(coach.mode,'listening');assert.equal(calls.dispose,0);
+});
+
 test('an unpaired browser gets a reason instead of a coach, and pairing clears it',async()=>{
   const {runtime,fetchImpl,calls}=fakeRuntime({session:{status:'unpaired',message:'Pair first'}});
   const coach=createTutorCoach({runtime,fetchImpl,storage:memoryStorage()});

@@ -64,8 +64,8 @@ version, what was heard) the way `docs/device-check.md` asks, in a new `docs/val
 
 ## Recovery
 
-- [ ] Take the headset off for 20 s, put it back on, Ask coach → still answers about the current
-  step. Exiting AR stops the coach on purpose; the card's badge returns to `idle`.
+- [ ] Take the headset off for 20 s, put it back on → voice is off; Voice → Enable, then ask → answers
+  about the current step. Exiting AR stops the coach on purpose; the card's badge returns to `idle`.
 - [ ] Exit AR (the coach stops with the session), press Start coach again → greeting again, a fresh
   session; Enter the experience keeps it.
 - [ ] Stop the laptop server while the coach is live → Ask coach still answers about the current
