@@ -1,3 +1,5 @@
+> Historical notes from the earlier prototype; names, radii, storage versions and progression described here are outdated. For current behavior see [README.md](README.md) and the [practice flow](../../docs/web-practice-flow.md).
+
 # How this connects to Understudy
 
 This tester supplies **checkpoint observations and corrective instructions**.

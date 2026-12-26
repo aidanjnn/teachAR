@@ -1,3 +1,5 @@
+> Historical notes from the earlier prototype; names, radii, storage versions and progression described here are outdated. For current behavior see [README.md](README.md) and the [practice flow](../../docs/web-practice-flow.md).
+
 # Trail: reviewed two-hand tutorials
 
 A local Quest Browser testbed for the expert-record → review → learner-replay workflow. It now includes manual recording/pause, optional local narration, two articulated skeletons, optional expert-marked guide lines, local reference photos, a review editor, JSON import/export, and diagnostics. It does **not** automatically judge task results, recognize grasps, or adapt a lesson to differently shaped objects. Placement can be translated and rotated manually. The native GitHub runtime remains a separate implementation.

@@ -12,6 +12,9 @@ over the SDK sideband (`ai/live-sessions.ts`): a session is only handed out once
 control channel is open, step updates carry a client generation and older ones are
 refused, every session ends on its own 30-minute timer, and a channel error drops
 the session so the browser falls back to text.
+`voice-commands.ts` interprets explicit spoken navigation, `instruction-voice.ts`
+polishes narration and speaks approved instructions, and `landmarks.ts` suggests
+placement landmarks; `voice.ts` registers all three behind its own role guards.
 Recording uploads, jobs and tutorial routes are registered in `../storage/routes.ts`;
 see the [authoring and storage guide](../../../../docs/authoring-storage.md).
 `coach-guides.ts` (registered only with pairing) stores reviewed step text that browser

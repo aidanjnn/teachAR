@@ -191,6 +191,7 @@ The main API and vision service read these from the root `.env`:
 | `pnpm dev` | WebXR tutor on port 4321 (aliases: `pnpm dev:xr`, `pnpm start`) |
 | `pnpm quest:open` | Start or reuse the tutor and open it on a USB-connected Quest |
 | `pnpm setup:webxr` | Prepare Python dependencies and verified Three.js assets |
+| `pnpm start:headset` | Built API and tutor on port 4345 for headset voice; run `pnpm build` first |
 | `pnpm dev:desktop` | Desktop (5173), main API (3001), vision (3002) and watchers |
 | `pnpm dev:web` | Desktop, main API and watchers, without vision |
 | `pnpm build` | Build shared packages, desktop, both backends and WebXR assets |

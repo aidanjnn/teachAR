@@ -42,7 +42,7 @@ confirmed defect. Use [validation routes](../../../references/validation.md).
    storage path containment; malformed imports/messages/model output; privacy
    of recordings, audio, images, and logs; honest fallback provenance.
 5. **Architecture and simplicity:** pure contracts/motion dependency direction,
-   injected time, effects in adapters, one Fastify process, explicit ownership,
+   injected time, effects in adapters, one Fastify process per service, explicit ownership,
    small modules, no speculative abstractions or framework changes.
 6. **Device behavior and claims:** same XR reference space, current-frame
    samples, no interpolation through occlusion, hot-path allocations, mic/XR

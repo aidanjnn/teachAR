@@ -179,7 +179,7 @@ pnpm test:webxr
 
 `pnpm check` covers TypeScript/API tests and builds, including verified WebXR
 assets. `pnpm test:webxr` covers Node motion/format tests, Python server tests and
-eleven synthetic Chromium workflows on a private temporary server with provider
+synthetic Chromium workflows on a private temporary server with provider
 credentials disabled. [CI](ci.md) runs the same applicable checks. Use focused
 checks for smaller changes and reuse unchanged passing evidence.
 

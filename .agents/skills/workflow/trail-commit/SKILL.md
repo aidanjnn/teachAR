@@ -17,7 +17,6 @@ this task into a review, cleanup, PR, or deployment.
    that require HEAD until it exists.
 3. Reuse appropriate validation for unchanged inputs. Run missing focused
    checks when needed; consult [validation routes](../../../references/validation.md).
-   Do not pretend `pnpm check` exists on the plan-only scaffold.
 4. Group related changes into coherent commits. Stage explicit paths, inspect
    `git diff --cached`, and ensure the commit contains no unrelated staged
    content, secrets, raw recordings, or generated build/test output. A feature,

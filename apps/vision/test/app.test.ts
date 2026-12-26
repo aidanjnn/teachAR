@@ -1,4 +1,6 @@
 import healthFixture from '../../../fixtures/vision-health.v1.json';
+import { readFileSync } from 'node:fs';
+import { parseEnv } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import { VisionHealthSchema, VisionReadinessSchema } from '@trail/contracts';
 import { createVisionApp } from '../src/app.js';
@@ -31,6 +33,15 @@ describe('dedicated vision service', () => {
       expect(response.statusCode).toBe(503);
       expect(response.json()).toEqual({ schemaVersion: 1, error: 'provider-unavailable' });
     } finally { await app.close(); }
+  });
+  it('starts in mock mode from the copied .env.example template', () => {
+    const template = parseEnv(readFileSync(new URL('../../../.env.example', import.meta.url), 'utf8'));
+    const config = readConfig({ ...template, VISION_SERVICE_TOKEN: token });
+    expect(config).toMatchObject({ provider: 'mock', apiKey: undefined, model: undefined });
+    expect(() => readConfig({ ...template, VISION_SERVICE_TOKEN: token, VISION_PROVIDER: 'openai' })).toThrow('Invalid vision configuration');
+    // scripts/start-headset.mjs only fills in what the template leaves unset.
+    expect(template).not.toHaveProperty('PORT');
+    expect(template).not.toHaveProperty('ALLOW_USB_LOOPBACK');
   });
   it.each([
     {}, { VISION_SERVICE_TOKEN: 'short' }, { VISION_SERVICE_TOKEN: token, VISION_PROVIDER: 'openai' },
