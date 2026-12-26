@@ -1,5 +1,6 @@
 import {distance,finite3} from './motion-core.mjs';
 import {palm} from './tutorial-assist.mjs';
+import {requiredHands} from './tutorial-follow.mjs';
 const median=values=>{const a=[...values].sort((a,b)=>a-b);return a[Math.floor(a.length/2)];};
 // Robust hold in XR meters. Time with missing tracking never counts toward a mark.
 export class LandmarkHold {
@@ -21,7 +22,7 @@ export class LandmarkHold {
 // This is coarse path proximity, never task completion or grip verification.
 const pathCache=new WeakMap();
 export function nearestPracticePose(step,hands,radius=.12){
- const sides=step.guide_hands==='left'?['left']:step.guide_hands==='right'?['right']:['left','right'];
+ const sides=requiredHands(step);
  const live=sides.map(s=>palm(hands?.[s]));if(live.some(p=>!p))return {state:'unknown',target:null};
  let path=pathCache.get(step.frames);if(!path){path=step.frames.map(f=>({f,left:palm(f.left),right:palm(f.right)}));pathCache.set(step.frames,path);}
  let best=Infinity,target=null;

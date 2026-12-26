@@ -3,7 +3,7 @@ import {feedback, SwapTrial, BUTTONS, hitButton} from '/ar-state.mjs';
 import {HandGuide, handButton} from '/hand-guide.mjs';
 import {TutorialGuide,tutorialButton} from '/tutorial-guide.mjs';
 import {mountTutorialShell} from '/tutorial-shell.mjs';
-import {mountReview} from '/tutorial-review.mjs';
+import {downloadJSON,mountReview} from '/tutorial-review.mjs';
 import {nextVideoSnapshot} from '/camera-snapshot.mjs';
 import {SpatialControls} from '/spatial-controls.mjs';
 import {CaptureSetup} from '/experience-entry.mjs';
@@ -361,9 +361,9 @@ async function enterAR() {
         const title=$('tutorial-title').value.slice(0,120)||'Untitled tutorial',setup=$('tutorial-setup').value.slice(0,2000);
         if(title!==guide.tutorial.title||setup!==guide.tutorial.setup){if(setup!==guide.tutorial.setup)guide.tutorial.steps.forEach(s=>{s.reviewed=false;s.acceptance=null;});guide.tutorial.title=title;guide.tutorial.setup=setup;guide.changed();}
         guide.cleanSave=!!guide.tutorial.save_position;guide.alignmentEnabled=$('palm-zones').checked;
-        guide.instructions=$('tutorial-instructions').value.split('\n').map(s=>s.trim());
+        guide.instructions=$('tutorial-instructions').value.split('\n').map(s=>s.trim().slice(0,240));
       }
-      panelNeedsPlace=true;guide.begin(tutorialMode?'home':undefined);if(tutorialMode)guide.nextEntry=null;
+      panelNeedsPlace=true;guide.begin(tutorialMode?'home':undefined);
       renderer.xr.getReferenceSpace().addEventListener('reset',()=>{spatial?.reset();panelNeedsPlace=true;if(tutorialMode){guide.trackingOriginChanged();tell(guide.note||guide.problem);}else{guide.reset();tell('Tracking space changed. Mark the workspace again.');}});
       await setAuto(false).catch(()=>tell('Server unavailable. Local hand guidance still works.'));
       return;
@@ -450,5 +450,5 @@ if(tutorialMode){mountReview(guide,{isActive:()=>!!session,tell});mountTutorialS
 await poll();update();
 
 if(handsMode){
-  $('export-motion').onclick=()=>{const data=guide.exportData();if(!data){tell('Record a movement first.');return;}const a=document.createElement('a');const url=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));a.href=url;a.download=tutorialMode?'trail-tutorial.json':'trail-hand-recording.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+  $('export-motion').onclick=()=>{const data=guide.exportData();if(!data){tell('Record a movement first.');return;}downloadJSON(tutorialMode?'trail-tutorial.json':'trail-hand-recording.json',JSON.stringify(data));};
 }

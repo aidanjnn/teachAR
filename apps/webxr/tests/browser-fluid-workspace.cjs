@@ -27,7 +27,7 @@ const {chromium}=require('@playwright/test');const assert=require('node:assert/s
   g.action('home');if(g.mode!=='home')fail('Global home failed');await g.openLibrary();g.libraryQuery='tutorial';if(!g.libraryItems().length)fail('Saved tutorial absent from search');g.libraryQuery='no such tutorial';if(g.libraryItems().length)fail('Search did not filter');g.libraryQuery='';
   const c=document.createElement('canvas');c.width=1080;c.height=560;g.draw(c.getContext('2d'),t,'');window.libraryImage=c.toDataURL();
   g.mode='capture';g.action('home');if(g.mode!=='confirm-home')fail('Home discarded live take');g.action('keep-take');if(g.mode!=='capture-paused')fail('Home cancel resumed unsafe capture');
-  g.endSession();g.nextEntry='follow';g.begin('home');if(g.mode!=='home')fail('Entry resumed prior instructions');
+  g.endSession();g.begin('home');if(g.mode!=='home')fail('Entry resumed prior instructions');
   // A denied write must never leave recording running or announce durable success.
   const events=[],bad=new TutorialGuide({speak:()=>{},exit:()=>{},onFeedback:e=>events.push(e),writeTutorial:async()=>{throw Error('Disk full');}});bad.attach(new THREE.Scene());bad.begin('home');bad.fluidCapture=true;bad.start=[0,1,0];bad.end=[.5,1,0];bad.setWorkspace();bad.mode='capture';bad.frames=exported.steps[0].frames;bad.tutorial.setup='Task setup';bad.sealFluidSegment();await Promise.all([...bad.segmentJobs]);
   if(bad.mode!=='capture-paused'||events.some(e=>e.kind==='saved'))fail('Failed save continued or emitted success');

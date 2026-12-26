@@ -4,7 +4,6 @@ import {JOINTS, tracked} from './motion-core.mjs';
 import {validateNarration,trimNarration} from './narration-core.mjs';
 import {validateInstructionVoice} from './instruction-voice.mjs';
 import {guidanceReadiness,MAX_SAMPLE_GAP_MS} from './tutorial-follow.mjs';
-export {MAX_SAMPLE_GAP_MS} from './tutorial-follow.mjs';
 export const MAX_FRAMES=5400, MAX_STEPS=12, MAX_TOTAL_FRAMES=12000;
 export const MAX_FILE_BYTES=48*1024*1024, MAX_PHOTO_CHARS=700000;
 export const SCHEMA='trail.tutorial.prototype.v3';
@@ -111,7 +110,7 @@ export function validateTutorial(input){
     // Derived duration/quality and verification claims are never trusted on import.
     if(s.guide_hands!==undefined&&!['recorded','left','right','both'].includes(s.guide_hands))throw Error('Invalid guiding hands.');
     step.guide_hands=!s.guide_hands||s.guide_hands==='recorded'?'both':s.guide_hands;
-    step.reference=validateReference(s.reference);step.cues=validateCues(s.cues);step.reviewed=s.reviewed===true&&input.schema!=='trail.tutorial.prototype.v1'&&step.guide_hands!=='recorded';
+    step.reference=validateReference(s.reference);step.cues=validateCues(s.cues);step.reviewed=s.reviewed===true&&input.schema!=='trail.tutorial.prototype.v1';
     if(s.acceptance!=null&&!['hold','finish'].includes(s.acceptance))throw Error('Invalid step acceptance.');step.acceptance=s.acceptance||null;
     step.narration=validateNarration(s.narration,step.duration_ms);step.narration_issue=s.narration_issue?boundedText(s.narration_issue,240,'Narration issue'):null;
     step.instruction_voice=validateInstructionVoice(s.instruction_voice,step.instruction);

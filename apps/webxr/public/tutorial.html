@@ -4,7 +4,7 @@
 <body class="tutorial-page"><main>
 <section class="experience-launch" aria-label="Enter Trail"><span class="eyebrow">Learn by doing</span><h1>Trail</h1><p>Skills you can follow with your own hands.</p><button id="enter" disabled>Enter the experience</button><p id="notice" role="status">Checking headset support…</p><p class="entry-note">Create, set up and practise inside AR. Camera and narration are optional.</p><details class="boundary-note"><summary>Quest is asking for a boundary?</summary><p>Open Quest’s Boundary settings and choose Stationary at your current location. Trail uses local tracking; the browser cannot switch the headset’s boundary mode for you.</p></details></section>
 <div id="feedback-toast" role="status" aria-live="polite" hidden></div>
-<details id="browser-tools" class="browser-tools"><summary>Browser tools · review, import and backup</summary><p id="shell-save">Saved on this device</p><div hidden><h2 id="launch-title"></h2><p id="launch-help"></p></div>
+<details id="browser-tools" class="browser-tools"><summary>Browser tools · review, import and backup</summary><p id="shell-save">Saved on this device</p>
 <nav class="trail-nav" aria-label="Trail"><button data-route="home">Home</button><button data-route="library">Your tutorials</button><button data-route="review">Review current</button></nav>
 
 <section data-screen="home" class="trail-home"><span class="eyebrow">Your workspace</span><h1>Learn by doing.</h1><p>Record a skill once. Follow it in your own space, at your own pace.</p>
@@ -13,7 +13,6 @@
 <section data-screen="create" class="panel" hidden><span class="eyebrow">Create / Prepare</span><h2>Set the starting scene.</h2>
 <label>Title · optional<input id="tutorial-title" maxlength="120" value="Untitled tutorial" data-tutorial-edit></label>
 <label>What should the learner prepare?<textarea id="tutorial-setup" rows="3" maxlength="2000" placeholder="Describe the objects, their starting arrangement, and where the learner should stand." data-tutorial-edit></textarea></label>
-<label class="setup-choice" hidden><input id="setup-from-pose" type="checkbox" data-tutorial-edit> Use the standard two-corner setup</label>
 <p class="quiet">The origin and heading place the recording in a new workspace. They do not resize the task or detect objects.</p>
 <button id="save-tutorial-details" data-tutorial-edit>Save setup</button>
 <p id="setup-status" role="status"></p><button id="ready-create" data-tutorial-edit>Ready to record in AR</button>

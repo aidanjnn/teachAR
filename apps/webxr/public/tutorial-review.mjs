@@ -1,8 +1,8 @@
-import {wasTutorialDeleted} from './tutorial-store.mjs';
+import {findTutorial,wasTutorialDeleted} from './tutorial-store.mjs';
 import {guidanceReadiness} from '/tutorial-follow.mjs';
 import * as THREE from '/vendor/three.module.js';
 import {HandGuide} from '/hand-guide.mjs';
-import {newTutorial,prepareStep,parseTutorialJSON,validateTutorial,trimStep,TutorialPlayer,MAX_FILE_BYTES,learningReadiness,authoringReadiness,finishTutorial} from '/tutorial-core.mjs';
+import {newTutorial,prepareStep,parseTutorialJSON,validateTutorial,trimStep,TutorialPlayer,MAX_FILE_BYTES,learningReadiness,authoringReadiness} from '/tutorial-core.mjs';
 import {NarrationPlayback} from '/narration.mjs';
 import {draftFromNarration} from '/narration-labels.mjs';
 import {polishStep,generateInstructionVoice} from '/instruction-voice.mjs';
@@ -26,6 +26,10 @@ export function syntheticTutorial(){
   return tutorial;
 }
 
+export function downloadJSON(name,text){
+  const url=URL.createObjectURL(new Blob([text],{type:'application/json'})),a=document.createElement('a');
+  a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
 export function mountReview(guide,{isActive,tell}){
   const $=id=>document.getElementById(id);
   let selected=0,player=null,renderer=null,scene,camera,ghosts,foldPreview,previous=0,sourceStep=null;
@@ -98,9 +102,10 @@ export function mountReview(guide,{isActive,tell}){
     const file=event.target.files[0];event.target.value='';if(!file)return;
     if(file.size>MAX_FILE_BYTES)throw Error('Choose a tutorial JSON file no larger than 48 MB.');
     const parsed=parseTutorialJSON(await file.text());
-    if(await wasTutorialDeleted(parsed.id))parsed.id=crypto.randomUUID(); // Explicit import restores a copy; stale autosaves remain blocked.
+    // Explicit import restores a copy; stale autosaves remain blocked and a newer saved revision is never replaced.
+    if(await wasTutorialDeleted(parsed.id)||(await findTutorial(parsed.id))?.revision>parsed.revision)parsed.id=crypto.randomUUID();
     if(guide.tutorial.steps.length&&!confirm('Open this imported tutorial? Your other saved tutorials remain in the library.'))return;
-    await replace(parsed);status('Imported and validated. Re-mark the workspace before AR. Imported motion is not hardware-validated.');
+    await replace(parsed);$('tutorial-instructions').value=guide.tutorial.steps.map(s=>s.instruction).join('\n');status('Imported and validated. Re-mark the workspace before AR. Imported motion is not hardware-validated.');
   });
   $('new-tutorial').onclick=()=>void report(async()=>{
     // Previous recordings remain in the local library.
@@ -210,7 +215,10 @@ export function mountReview(guide,{isActive,tell}){
   for(const [button,delta] of [['move-step-up',-1],['move-step-down',1]])$(button).onclick=()=>void report(async()=>{
     const next=structuredClone(guide.tutorial),destination=selected+delta;if(destination<0||destination>=next.steps.length)return;
     [next.steps[selected],next.steps[destination]]=[next.steps[destination],next.steps[selected]];
-    next.steps.forEach(s=>{s.reviewed=false;s.acceptance=null;});next.revision++;selected=destination;await replace(next);status('Step order changed. Review all steps in their new order.');
+    next.steps.forEach(s=>{s.reviewed=false;s.acceptance=null;});next.revision++;
+    // replace() renders, so the selection moves first and returns if the save is refused.
+    const previous=selected;selected=destination;try{await replace(next);}catch(e){selected=previous;throw e;}
+    status('Step order changed. Review all steps in their new order.');
   });
   $('preview-play').onclick=()=>{voice.unlock();if(player){const playing=!!voice.node||!player.paused;player.paused=playing;player.audioPaused=playing;}};
   $('preview-replay').onclick=()=>{voice.unlock();player?.replay();};
@@ -221,14 +229,10 @@ export function mountReview(guide,{isActive,tell}){
   $('download-tutorial').onclick=()=>{
     try{const data=validateTutorial(guide.tutorial),text=JSON.stringify(data);
       if(new TextEncoder().encode(text).byteLength>MAX_FILE_BYTES)throw Error('Tutorial exceeds the download size limit.');
-      const url=URL.createObjectURL(new Blob([text],{type:'application/json'})),a=document.createElement('a');
-      a.href=url;a.download='trail-tutorial.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+      downloadJSON('trail-tutorial.json',text);
     }catch(e){status(e.message);}
   };
-  $('download-diagnostics').onclick=()=>{
-    const url=URL.createObjectURL(new Blob([JSON.stringify(guide.exportDiagnostics(),null,2)],{type:'application/json'})),a=document.createElement('a');
-    a.href=url;a.download='trail-tutorial-diagnostics.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
-  };
+  $('download-diagnostics').onclick=()=>downloadJSON('trail-tutorial-diagnostics.json',JSON.stringify(guide.exportDiagnostics(),null,2));
   let wasActive=false;
   function animate(time){
     const active=isActive();if(active!==wasActive){wasActive=active;if(!active)sourceStep=null;renderList();}

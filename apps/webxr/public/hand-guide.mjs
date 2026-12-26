@@ -1,6 +1,6 @@
 import * as THREE from '/vendor/three.module.js';
 import {HolographicHand} from './holographic-hand.mjs';
-import {JOINTS,BONE_PAIRS,workspace,toLocal,toWorld,tracked,distance,prepareRecording,PathFollower} from '/motion-core.mjs';
+import {JOINTS,BONE_PAIRS,workspace,toLocal,tracked,distance,prepareRecording,PathFollower} from '/motion-core.mjs';
 export const HAND_BUTTONS=[
   {id:'primary',x:24,y:396,w:336,h:68},{id:'replay',x:372,y:396,w:336,h:68},{id:'clear',x:720,y:396,w:336,h:68},
   {id:'hand',x:24,y:480,w:336,h:58},{id:'verify',x:372,y:480,w:336,h:58},{id:'exit',x:720,y:480,w:336,h:58}];
@@ -186,19 +186,9 @@ export class HandGuide {
     // Loading or failed assets retain the measured joint visualization.
     if(this.skinHand)this.skinHand.root.visible=false;
     if(!tracked(joints)){this.ghost.visible=false;return;}
-    if(this.palmMesh){
-      const ids=[0,1,6,11,16,21],valid=ids.every(i=>joints[i]);
-      this.palmMesh.visible=this.palmEdge.visible=valid;
-      if(valid){
-        const a=this.palmMesh.geometry.attributes.position,b=this.palmEdge.geometry.attributes.position;
-        ids.forEach((id,i)=>{a.setXYZ(i,...joints[id].p);b.setXYZ(i,...joints[id].p);});b.setXYZ(6,...joints[0].p);
-        a.needsUpdate=b.needsUpdate=true;this.palmMesh.geometry.computeBoundingSphere();this.palmEdge.geometry.computeBoundingSphere();
-        this.palmMesh.material.color.setHex(color);this.palmEdge.material.color.setHex(color);
-      }
-    }
     this.ghost.visible=true;this.bones.visible=true;this.dots[0].material.color.setHex(color);this.bones.material.color.setHex(color);
     this.dots.forEach((dot,i)=>{dot.visible=!!joints[i];if(dot.visible)dot.position.fromArray(joints[i].p);});
-    this.boneMeshes.forEach((mesh,i)=>{if(this.palmMesh)mesh.material.color.setHex(color);const [a,b]=BONE_PAIRS[i];mesh.visible=!!joints[a]&&!!joints[b];if(!mesh.visible)return;const pa=new THREE.Vector3(...joints[a].p),pb=new THREE.Vector3(...joints[b].p),delta=pb.clone().sub(pa);mesh.position.copy(pa.add(pb).multiplyScalar(.5));mesh.scale.y=delta.length();mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());});
+    this.boneMeshes.forEach((mesh,i)=>{const [a,b]=BONE_PAIRS[i];mesh.visible=!!joints[a]&&!!joints[b];if(!mesh.visible)return;const pa=new THREE.Vector3(...joints[a].p),pb=new THREE.Vector3(...joints[b].p),delta=pb.clone().sub(pa);mesh.position.copy(pa.add(pb).multiplyScalar(.5));mesh.scale.y=delta.length();mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());});
     const positions=this.bones.geometry.attributes.position;let n=0;
     for(const [a,b] of BONE_PAIRS){if(!joints[a]||!joints[b])continue;positions.setXYZ(n++,...joints[a].p);positions.setXYZ(n++,...joints[b].p);}
     this.bones.geometry.setDrawRange(0,n);positions.needsUpdate=true;this.bones.geometry.computeBoundingSphere();

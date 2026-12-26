@@ -51,7 +51,7 @@ const assert=require('node:assert/strict');
       if(Math.abs(step.narration.duration_ms-step.duration_ms)>500)fail('Pause included in audio');
       g.action('replay');g.player.step.guide_hands='both';g.action('primary');g.action('cue');await g.saveTask;await g.saveQueue;
       if(!g.tutorial.completion)fail('Reviewed narrated tutorial did not finish');
-      g.action('clear');tick();if(!playback.node)fail('Narration did not start with ghost');
+      tick();g.action('clear');tick();if(!playback.node)fail('Narration did not start with ghost');
       g.action('replay');tick();if(playback.node)fail('Narration continued while ghost paused');
       g.action('replay');tick();if(!playback.node)fail('Narration did not resume');
       g.action('cue');tick();if(playback.rate!==.5)fail('Audio speed did not follow ghost');
