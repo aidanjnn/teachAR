@@ -21,7 +21,8 @@ export function loadEnvironment(): void {
 }
 export function readConfig(env: NodeJS.ProcessEnv = process.env) {
   const result = EnvironmentSchema.refine(value => value.VISION_PROVIDER !== 'openai' ||
-    (!!value.OPENAI_API_KEY && !!value.VISION_MODEL), { message: 'OpenAI vision requires key and explicit image-capable model', path: ['VISION_PROVIDER'] }).safeParse(env);
+    (!!value.OPENAI_API_KEY && !!value.VISION_MODEL), { message: 'OpenAI vision requires key and explicit image-capable model', path: ['VISION_PROVIDER'] })
+    .safeParse({ ...env, OPENAI_API_KEY: env.OPENAI_API_KEY || undefined, VISION_MODEL: env.VISION_MODEL || undefined });
   if (!result.success) {
     throw new Error(`Invalid vision configuration: ${result.error.issues.map(issue => issue.path.join('.')).join(', ')}`);
   }
