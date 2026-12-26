@@ -32,11 +32,12 @@ export function mountWorkbench(root: HTMLElement) {
   let tutorial: Tutorial | undefined; let recording: Recording | undefined; let draft: TutorialDraftEdit | undefined; let selected = 0; let dirty = false; let references: StepSceneReference[] = [];
   let viewer: ReturnType<typeof createViewer> | undefined; let socket: WebSocket | undefined; let reconnect: ReturnType<typeof setTimeout> | undefined; let spectator: SpectatorState | undefined; let spectatorActive = false; let spectatorReceivedAt = 0;
   const status = (message: string) => { node(root, '#author-status').textContent = message; };
+  const pairStatus = (message: string) => { node(root, '#pair-state').textContent = message; };
   const authorPanel = node(root, '#authoring-panel'); const spectatorPanel = node(root, '#spectator-panel');
-  const busy = async (action: () => Promise<void>) => {
+  const busy = async (action: () => Promise<void>, report = status) => {
     // Inputs are locked too: edits typed during an in-flight save would be replaced by the older server response.
     const controls = root.querySelectorAll<HTMLButtonElement | HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('button, input, select, textarea'); controls.forEach(control => { control.disabled = true; });
-    try { await action(); } catch (error) { status(error instanceof Error ? error.message : 'Operation failed.'); }
+    try { await action(); } catch (error) { report(error instanceof Error ? error.message : 'Operation failed.'); }
     finally { controls.forEach(control => { control.disabled = false; }); updateReadOnly(); }
   };
   const updateReadOnly = () => {
@@ -74,12 +75,13 @@ export function mountWorkbench(root: HTMLElement) {
     node<HTMLInputElement>(root, '#reference-outcome').value = approved?.visibleOutcome ?? '';
     if (approved) {
       const expectedId = tutorial.id; const expectedRevision = tutorial.revision; const expectedStep = step.id;
+      const current = () => tutorial?.id === expectedId && tutorial.revision === expectedRevision && draft?.steps[selected]?.id === expectedStep;
       node<HTMLSelectElement>(root, '#reference-source').value = approved.source;
       void api(`/api/reference-images/${approved.assetId}/query`).then(value => {
-        if (tutorial?.id !== expectedId || tutorial.revision !== expectedRevision || draft?.steps[selected]?.id !== expectedStep) return;
+        if (!current()) return;
         const asset = value as { image: { mimeType: string; dataBase64: string } };
         const preview = node<HTMLImageElement>(root, '#reference-preview'); preview.src = `data:${asset.image.mimeType};base64,${asset.image.dataBase64}`; preview.hidden = false;
-      }).catch(() => { if (draft?.steps[selected]?.id === expectedStep) node(root, '#reference-state').textContent = 'Approved image unavailable. Reload before relying on visual guidance.'; });
+      }).catch(() => { if (current()) node(root, '#reference-state').textContent = 'Approved image unavailable. Reload before relying on visual guidance.'; });
     }
     showFrame(step.startFrame); updateReadOnly();
   }
@@ -99,9 +101,11 @@ export function mountWorkbench(root: HTMLElement) {
   }
   async function load(id: string) {
     if (dirty) throw new Error('Save the current draft before switching guides.');
-    tutorial = TutorialSchema.parse(await api(`/api/tutorials/${encodeURIComponent(id)}/query`));
-    const result = await api(`/api/recordings/${encodeURIComponent(tutorial.recordingId)}/query`) as { recording: unknown };
-    recording = RecordingSchema.parse(result.recording); references = await api(`/api/tutorials/${tutorial.id}/references/query`) as StepSceneReference[]; draft = editOf(tutorial); selected = 0; dirty = false;
+    // Assign only once everything has loaded: a partial switch would save the open draft over the other guide.
+    const nextTutorial = TutorialSchema.parse(await api(`/api/tutorials/${encodeURIComponent(id)}/query`));
+    const result = await api(`/api/recordings/${encodeURIComponent(nextTutorial.recordingId)}/query`) as { recording: unknown };
+    const nextRecording = RecordingSchema.parse(result.recording);
+    references = await api(`/api/tutorials/${nextTutorial.id}/references/query`) as StepSceneReference[]; tutorial = nextTutorial; recording = nextRecording; draft = editOf(tutorial); selected = 0; dirty = false;
     node(root, '#review-layout').hidden = false; viewer?.dispose();
     try { viewer = createViewer(node(root, '#review-scene'), recording); } catch { node(root, '#review-scene').textContent = 'WebGL unavailable. Frame and target review remain available.'; }
     node(root, '#author-source').textContent = recording.source === 'synthetic-fixture' ? 'Synthetic recording' : recording.source;
@@ -151,25 +155,25 @@ export function mountWorkbench(root: HTMLElement) {
     root.querySelectorAll<HTMLButtonElement>('[data-view]').forEach(other => other.setAttribute('aria-pressed', String(other === button)));
     spectatorActive = view === 'spectator'; if (spectatorActive) connectSpectator(); else { clearTimeout(reconnect); socket?.close(); }
   }));
-  node(root, '#pair-form').addEventListener('submit', event => { event.preventDefault(); void busy(async () => {
+  node(root, '#pair-form').addEventListener('submit', async event => { event.preventDefault(); let role = ''; await busy(async () => {
     const result = await api('/api/pair', { code: node<HTMLInputElement>(root, '#pair-code').value, client: 'browser' }) as { role: string };
-    node<HTMLInputElement>(root, '#pair-code').value = ''; node(root, '#pair-state').textContent = `Connected as ${result.role}.`;
-    if (result.role === 'author') await library(); if (spectatorActive) connectSpectator(); status('Workspace connected. Import a recording to begin.');
-  }); });
+    node<HTMLInputElement>(root, '#pair-code').value = ''; role = result.role; pairStatus(`Connected as ${role}.`);
+    if (spectatorActive) connectSpectator(); status('Workspace connected. Import a recording to begin.');
+  }, pairStatus); if (role === 'author') await busy(library); });
   let codeTimer: ReturnType<typeof setTimeout> | undefined;
   node(root, '#issue-code').addEventListener('click', () => { void busy(async () => {
     const issued = await api('/api/pairing-codes', { role: node<HTMLSelectElement>(root, '#invite-role').value, client: node<HTMLSelectElement>(root, '#invite-client').value }) as { code: string; expiresAt: number };
     node(root, '#invite-code').textContent = issued.code; clearTimeout(codeTimer); codeTimer = setTimeout(() => { node(root, '#invite-code').textContent = ''; }, Math.max(0, issued.expiresAt - Date.now()));
-  }); });
+  }, pairStatus); });
   node(root, '#import-demo').addEventListener('click', () => { void busy(() => importRecording(createAuthoringFixture())); });
-  node<HTMLInputElement>(root, '#recording-file').addEventListener('change', event => { const file = (event.target as HTMLInputElement).files?.[0]; if (!file) return; void busy(async () => { if (file.size > 64 * 1024 * 1024) throw new Error('Recording exceeds 64 MiB.'); await importRecording(JSON.parse(await file.text())); }); });
+  node<HTMLInputElement>(root, '#recording-file').addEventListener('change', event => { const input = event.target as HTMLInputElement; const file = input.files?.[0]; if (!file) return; input.value = ''; void busy(async () => { if (file.size > 64 * 1024 * 1024) throw new Error('Recording exceeds 64 MiB.'); await importRecording(JSON.parse(await file.text())); }); });
   node(root, '#discard-upload').addEventListener('click', () => { void busy(async () => {
     const uploads = await api('/api/recordings/uploads/query') as { id: string }[];
     if (!uploads.length) { localStorage.removeItem('trail-pending-upload'); status('No unfinished server upload. Re-import the same recording to finish compilation if needed.'); return; }
     await api(`/api/recordings/${uploads[0]!.id}/discard`); localStorage.removeItem('trail-pending-upload'); status('Unfinished upload discarded. The local source file is unchanged.');
   }); });
   node(root, '#reload-library').addEventListener('click', () => { void busy(library); });
-  node<HTMLSelectElement>(root, '#tutorial-library').addEventListener('change', event => { const id = (event.target as HTMLSelectElement).value; if (id) void busy(() => load(id)); });
+  node<HTMLSelectElement>(root, '#tutorial-library').addEventListener('change', event => { const id = (event.target as HTMLSelectElement).value; if (id) void busy(() => load(id).finally(() => { node<HTMLSelectElement>(root, '#tutorial-library').value = tutorial?.id ?? ''; })); });
   node(root, '#step-form').addEventListener('submit', event => { event.preventDefault(); captureFields(); renderSteps(); status('Edits applied locally. Save the draft to recalculate and validate targets.'); });
   node(root, '#step-form').addEventListener('input', () => { dirty = true; updateReadOnly(); });
   node(root, '#save-review').addEventListener('click', () => { void busy(async () => {
@@ -222,6 +226,5 @@ export function mountWorkbench(root: HTMLElement) {
   node(root, '#spectator-reconnect').addEventListener('click', connectSpectator);
   const timer = setInterval(renderSpectator, 1000);
   const dispose = () => { spectatorActive = false; clearInterval(timer); clearTimeout(codeTimer); clearTimeout(reconnect); socket?.close(); viewer?.dispose(); };
-  window.addEventListener('pagehide', dispose, { once: true });
   return dispose;
 }
