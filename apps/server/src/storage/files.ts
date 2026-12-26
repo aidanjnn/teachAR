@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, open, readFile, readdir, rename, rm } from 'node:fs/promises';
+import { access, mkdir, open, readFile, readdir, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 
 export class StoreError extends Error {
@@ -50,7 +50,11 @@ export class PrivateFiles {
     catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') throw new StoreError(404, 'Not found'); throw error; }
   }
   async ids(collection: 'recordings' | 'tutorials' | 'jobs' | 'assets') {
-    try { return (await readdir(join(this.root, collection), { withFileTypes: true })).filter(entry => entry.isDirectory() && /^[a-f0-9-]{36}$/.test(entry.name)).map(entry => entry.name); }
+    let ids: string[];
+    try { ids = (await readdir(join(this.root, collection), { withFileTypes: true })).filter(entry => entry.isDirectory() && /^[a-f0-9-]{36}$/.test(entry.name)).map(entry => entry.name); }
     catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []; throw error; }
+    // A failed first write leaves a folder without a manifest; it was never a stored object.
+    const stored = await Promise.all(ids.map(id => access(this.path(collection, id)).then(() => true, (error: NodeJS.ErrnoException) => { if (error.code === 'ENOENT') return false; throw error; })));
+    return ids.filter((_id, index) => stored[index]);
   }
 }

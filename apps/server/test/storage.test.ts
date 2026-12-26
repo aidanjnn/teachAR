@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -8,7 +8,7 @@ import { createApp } from '../src/app.js';
 import { readConfig } from '../src/config.js';
 import { createPairingAuthority } from '../src/auth/pairing.js';
 import { TutorialRepository } from '../src/storage/repository.js';
-import { digest } from '../src/storage/files.js';
+import { digest, PrivateFiles } from '../src/storage/files.js';
 const dirs: string[] = [];
 afterEach(async () => { await Promise.all(dirs.splice(0).map(dir => rm(dir, { recursive: true, force: true }))); });
 async function setup() {
@@ -99,6 +99,17 @@ describe('durable authoring HTTP flow', () => {
       expect((await repo.tutorial(tutorial.id)).revision).toBe(1);
     } finally { await s.app.close(); }
   });
+});
+
+it('ignores object folders whose first write never finished', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'trail-storage-')); dirs.push(dir);
+  const unfinished = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
+  for (const collection of ['jobs', 'recordings', 'tutorials', 'assets']) await mkdir(join(dir, collection, unfinished), { recursive: true });
+  const repo = new TutorialRepository(dir); await repo.recover();
+  expect(await repo.list()).toEqual([]); expect(await repo.pendingUploads()).toEqual([]);
+  expect(await new PrivateFiles(dir).ids('assets')).toEqual([]);
+  const { frames: _frames, id: _id, ...metadata } = createAuthoringFixture();
+  const created = await repo.createRecording(metadata); expect((await repo.pendingUploads()).map(upload => upload.id)).toEqual([created.id]);
 });
 
 it('preserves raw cross-language JSON hashes and serves bounded preload chunks', { timeout: 20000 }, async () => {
