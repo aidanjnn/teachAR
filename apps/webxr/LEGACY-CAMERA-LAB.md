@@ -1,6 +1,6 @@
 > Historical camera/path laboratory notes. Some later entries describe earlier tutorial iterations (including cloth-specific wording and self-confirmed progression). For the current generic Create/Follow experience, setup and test commands, use [README.md](README.md) and the [current WebXR plan](../../docs/plan.md).
 
-> **Current tutorial experience:** Open `/tutorial` for Create / Follow, a local library, movable workspace placement, and guided ghost hands. See [TUTORIAL-FOUNDATION.md](TUTORIAL-FOUNDATION.md) for the current headset test. The plushie checker documented below is a separate experiment.
+> **Current tutorial experience:** Open `/tutorial` for Create / Follow, a local library, movable workspace placement, and guided ghost hands. See [README.md](README.md) for the current headset test. The plushie checker documented below is a separate experiment.
 
 # Plushie tester — free local object and destination matching
 
@@ -16,8 +16,8 @@ cd apps/webxr
 sh start.sh
 ```
 
-Open **http://127.0.0.1:4321/** on the laptop. Dependencies are installed in
-`.venv`; `start.sh` installs requirements only if that environment is missing.
+Open **http://127.0.0.1:4321/lab** on the laptop. Dependencies are installed in
+`.venv`; `start.sh` installs requirements when that environment is missing or outdated.
 In another terminal, connect Quest by USB and run:
 
 ```sh
@@ -314,12 +314,13 @@ Verification (no paid requests):
 ```sh
 .venv/bin/python -m unittest discover -s tests -q
 node --test tests/ar-state.test.mjs
-# With Playwright available and Chrome installed:
+# With Playwright available:
 node tests/browser-ar.cjs
 ```
 
 For a bundled Playwright installation, set `PLAYWRIGHT_MODULE` to its absolute
-module directory. `PLAYWRIGHT_CHANNEL` defaults to `chrome`. The browser test
+module directory. `TRAIL_BROWSER_CHANNEL` selects an installed
+browser instead of the bundled Chromium. The browser test
 uses a synthetic camera, intercepts every API request, exercises the swap/restore
 sequence and XR entry failure, and does not simulate successful Quest hardware.
 

@@ -46,8 +46,8 @@ Useful scenario groups:
 - **Origin and device:** actual model/OS/Browser, hand/controller mode, secure
   headset origin, health, permission-before-XR, transparent passthrough and
   usable 3D controls. Do not assume an HTML overlay exists in immersive mode.
-- **Registration:** expert and learner calibrate independently; measure the
-  fourth mark; rotate the mat and restart XR. A moved mat/recenter requires
+- **Registration:** expert and learner calibrate independently; check
+  origin and heading placement; rotate the mat and restart XR. A moved mat/recenter requires
   re-registration and clears any in-progress dwell.
 - **Fresh task:** record the real 3–5-step task with explicit markers, reset the
   pieces, review boundaries/active hands/labels, save/reload, then guide another

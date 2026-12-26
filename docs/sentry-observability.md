@@ -63,20 +63,6 @@ its origin for the voice coach. Use the same public Sentry variables from the
 root environment example for that server. This configures the browser SDK; it
 does not instrument server requests or change pairing/voice authorization.
 
-For this Mac's connected development checkout, the public settings are saved in
-ignored `apps/webxr/.runtime/sentry.env`. After stopping that
-checkout's server, restart it with:
-
-```sh
-cd /Users/aidanjeon/.codex/worktrees/sentry-observability/trail/apps/webxr
-. .runtime/sentry.env
-"$TRAIL_PYTHON" start-background.py
-```
-
-The connected preview is `http://127.0.0.1:4331/tutorial`; the original server on
-4321 is a different checkout. The ignored file is local setup, not a portable
-credential or a committed project default.
-
 `/api/telemetry/config` returns only validated public configuration. Both external
 telemetry and Replay are explicitly enabled above; invalid configuration fails
 closed to local-only diagnostics. `configured` means the SDK initialized, **not**

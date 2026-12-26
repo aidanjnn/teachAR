@@ -1,6 +1,6 @@
 # Shared API pairing and transport
 
-This describes the retained Fastify service. The primary WebXR tutor remains a separate loopback app until its explicit backend adapter is implemented.
+This describes the Fastify service, which also serves the WebXR tutor at `/tutorial` for paired voice coaching.
 
 `createPairingAuthority` in `apps/server/src/auth/pairing.ts` owns one ephemeral
 demo session. `registerPairingRoutes(app, authority)` installs pairing/session/code
@@ -43,8 +43,7 @@ browser GET often omits Origin and scripts cannot set this forbidden header: use
 POST read aliases for protected desktop reads. Never weaken this policy just to
 make a browser GET succeed. Ambiguous cookie plus bearer credentials are rejected.
 
-The WebXR tutor's local development server does not use this paired API yet.
-Future integration must use the browser cookie/Origin path and validated approved
-step context. The legacy `client: "native"` bearer protocol remains supported
+The WebXR tutor's local Python server has no pairing. The API-served tutor uses the
+browser cookie/Origin path and publishes approved step context as a coach guide. The legacy `client: "native"` bearer protocol remains supported
 for API compatibility and automated relay tests; it does not imply an installed
-headset application. Keep authentication and role checks intact during adaptation.
+headset application. Keep authentication and role checks intact.
