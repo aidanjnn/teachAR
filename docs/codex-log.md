@@ -1626,3 +1626,9 @@ claim: 14 focused provider/prompt tests and server build passed.
 - **Change:** voice that failed to start, or dropped, stays off until the user enables it again instead of reopening the microphone on the next screen; hiding the tab outside AR stops live voice; a broken audio-level meter no longer blocks voice or strands the microphone; a step change during coach startup is coached correctly; interaction diagnostics cover every rendered headset control and screen; the Python server answers malformed images with 400 and a missing bundle with 404. Removed the unreachable held-speech queue and a no-op cooldown.
 - **Review:** an independent pass found that pairing during a pending start was read as a dropped session; fixed with a regression, along with a stale "Live voice ready" message after a server-side close.
 - **Evidence:** each fix has a regression that failed first. Fake media and providers only; no live provider or headset run.
+
+### 2026-12-26 — Desktop authoring, narration and coach session fixes
+
+- **Request:** same repository-wide review and fix pass; desktop web and shared coach scope.
+- **Change:** a failed guide switch keeps the open guide instead of letting Save overwrite the other one; every coach exit ends its server session; blocked-network timeouts get the right explanation; Spectator shows pairing errors; the workbench survives a back/forward restore; voice lab ignores results from a replaced coach; a late narration start is refused before recording rather than after; recording import sizes chunks in linear time with unchanged boundaries. Voice lab reuses the shared pairing requests; unreachable disposal code removed.
+- **Evidence:** fixes have unit or end-to-end regressions that failed first, except the stale reference-image guard, which was read and typechecked. No live provider run and no real back/forward-cache restore.

@@ -11,7 +11,7 @@ function element<T extends HTMLElement>(selector: string): T {
   return node;
 }
 mountShell(element('#app'));
-const disposeWorkbench = mountWorkbench(element('#workbench'));
+mountWorkbench(element('#workbench'));
 const play = element<HTMLButtonElement>('#play');
 const timeline = element<HTMLInputElement>('#timeline');
 const tracking = element('#tracking');
@@ -93,4 +93,3 @@ async function refreshVision() {
 element('#refresh-health').addEventListener('click', () => { void refreshVision(); });
 void refreshVision();
 show(0);
-if (import.meta.hot) import.meta.hot.dispose(() => { pause(); viewer?.dispose(); disposeWorkbench(); });

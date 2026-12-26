@@ -221,7 +221,9 @@ describe('coach startup and output gating', () => {
   it('keeps the mic and playback closed until the server acknowledges a step change, and leaves live if it is refused', async () => {
     const sink = { muted: false, srcObject: null as MediaStream | null, play: async () => undefined } as unknown as HTMLAudioElement;
     const gate = { release: null as (() => void) | null, status: 200 };
-    const fetchImpl: typeof fetch = async input => {
+    const deleted: string[] = [];
+    const fetchImpl: typeof fetch = async (input, init) => {
+      if (init?.method === 'DELETE') deleted.push(String(input));
       if (String(input).endsWith('/step')) {
         await new Promise<void>(resolve => { gate.release = resolve; });
         return new Response(gate.status === 200 ? null : JSON.stringify({ error: 'stale_update', message: 'old' }), { status: gate.status });
@@ -261,6 +263,7 @@ describe('coach startup and output gating', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(coach.state).toMatchObject({ mode: 'text', liveClosed: true });
     expect(track.stopped).toBe(true);
+    expect(deleted).toEqual(['/api/live/sessions/live_1']);
   });
   it('ignores a late refusal for a step update that a newer one has already superseded', async () => {
     const stepCalls: ((status: number) => void)[] = [];
@@ -432,6 +435,13 @@ describe('coach text path', () => {
     expect(codes).toEqual(['live_timeout']);
     const deleted = fetchImpl.calls.find(call => call.init?.method === 'DELETE');
     expect(deleted?.url).toBe('/api/live/sessions/live_1');
+
+    // When the media path never comes up, the SDK's own deadline rejects connect() first.
+    const sdkTimeout = Object.assign(new Error('WebRTC setup timed out.'), { name: 'WebRTCError', code: 'timeout' });
+    const blocked = createCoach({ context, fetchImpl: okFetch(sessionOk), getUserMedia: async () => stream, transportFactory: () => ({ ...fakeTransport().transport, connect: async () => { throw sdkTimeout; } }) });
+    blocked.onLiveError(error => codes.push(error.code));
+    expect(await blocked.connect()).toBe('text');
+    expect(codes).toEqual(['live_timeout', 'live_timeout']);
   });
   it('asks the microphone for echo cancellation, noise suppression and gain control, and requests the greeting only once live', async () => {
     let constraints: MediaStreamConstraints | null = null;

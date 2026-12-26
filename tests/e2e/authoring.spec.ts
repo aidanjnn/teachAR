@@ -1,5 +1,8 @@
 import { expect, test } from '@playwright/test';
-import { issueBrowserCode } from './pairing.js';
+import { issueBrowserCode, reuseAuthorCookie } from './pairing.js';
+
+// Both tests import the same sample, and an importer resumes a matching unfinished upload; keep them in one worker.
+test.describe.configure({ mode: 'default' });
 
 test('browser pairing, import, four-step review, immutable finalize and reload', async ({ page, request, browser }) => {
   test.setTimeout(90_000);
@@ -60,4 +63,43 @@ test('browser pairing, import, four-step review, immutable finalize and reload',
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
   expect(errors).toEqual([]);
   await spectatorContext.close();
+});
+
+test('a failed guide switch keeps the open guide, and leaving or mistyping a code stays recoverable', async ({ page }) => {
+  await reuseAuthorCookie(page);
+  await page.route('**/api/pair',route=>route.fulfill({status:401,json:{error:'Unauthorized'}}));
+  await page.goto('/'); await page.getByRole('button',{name:'Spectator',exact:true}).click();
+  await page.getByLabel('Pairing code').fill('00000000'); await page.getByRole('button',{name:'Connect workspace'}).click();
+  await expect(page.locator('#pair-state')).toHaveText('Unauthorized');
+  await page.getByRole('button',{name:'Author a guide',exact:true}).click();
+  const library=page.getByLabel('Saved guides'); const ids: string[]=[];
+  for(const _ of [0,1]) {
+    await page.getByRole('button',{name:'Import four-step sample'}).click();
+    await expect(library).toBeEnabled({timeout:30_000});
+    ids.push(await library.inputValue());
+  }
+  const [other,open]=ids as [string,string]; expect(other).not.toBe(open);
+  await page.getByLabel('Title',{exact:true}).fill('Only in the open guide');
+  await page.getByRole('button',{name:'Save reviewed draft'}).click();
+  await expect(page.locator('#author-status')).toContainText('Reviewed draft saved');
+  // Bring both guides to the same revision, so only the page can stop a save from landing on the wrong one.
+  await library.selectOption(other); await expect(page.locator('#author-status')).toContainText('Review each boundary');
+  await page.getByRole('button',{name:'Save reviewed draft'}).click();
+  await expect(page.locator('#author-status')).toContainText('Reviewed draft saved');
+  await page.route('**/api/recordings/*/query',route=>route.abort());
+  await library.selectOption(open); await expect(page.locator('#author-status')).toContainText('Failed to fetch');
+  await expect(library).toHaveValue(other);
+  await page.unroute('**/api/recordings/*/query');
+  await page.getByRole('button',{name:'Save reviewed draft'}).click();
+  await expect(page.locator('#author-status')).toContainText('Reviewed draft saved');
+  await library.selectOption(open);
+  await expect(page.getByLabel('Title',{exact:true})).toHaveValue('Only in the open guide');
+  // The browser may restore this page from its back/forward cache.
+  await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true})));
+  await expect(page.locator('#review-scene canvas')).toHaveCount(1);
+  // Choosing the same file again must fire another change event, so the input is cleared once it is read.
+  const file=page.getByLabel('Import recording');
+  await file.setInputFiles({name:'broken.json',mimeType:'application/json',buffer:Buffer.from('{')});
+  await expect(page.locator('#author-status')).toContainText('JSON');
+  await expect(file).toHaveValue('');
 });

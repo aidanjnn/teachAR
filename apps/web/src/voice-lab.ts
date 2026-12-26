@@ -5,6 +5,7 @@ import {
 import fixtureTranscript from '../../../fixtures/narration-transcript.v1.json';
 import { createCoach, type CoachApi } from './guide/coach.js';
 import { createNarrationRecorder, NarrationError, type NarrationRecorder } from './record/audio.js';
+import { pairBrowser, sessionState } from './tutor-coach.js';
 import './style.css';
 import './voice-lab.css';
 
@@ -117,40 +118,23 @@ void refreshProvider();
 let pairedRole: string | null = null;
 const pairPanel = element('#pair-panel');
 const pairState = element('#pair-state');
+const pairingFetch: typeof fetch = (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(5000) });
 async function refreshPairing() {
-  try {
-    const response = await fetch('/api/session', { method: 'POST', cache: 'no-store', signal: AbortSignal.timeout(3000) });
-    if (response.status === 404) { pairPanel.hidden = true; pairedRole = null; return; }
-    pairPanel.hidden = false;
-    if (!response.ok) {
-      pairedRole = null;
-      setStatus(pairState, 'Pair this browser with an author code before recording, labeling, or coaching.', 'warn');
-      return;
-    }
-    const session = await response.json() as { role?: unknown };
-    pairedRole = typeof session.role === 'string' ? session.role : 'unknown';
-    setStatus(pairState, `Connected as ${pairedRole}.`, 'ok');
-  } catch {
-    pairPanel.hidden = false;
-    pairedRole = null;
-    setStatus(pairState, 'Pairing state unknown: the server did not answer.', 'warn');
-  }
+  const session = await sessionState(pairingFetch);
+  pairPanel.hidden = session.status === 'no-pairing';
+  pairedRole = session.status === 'paired' ? session.role : null;
+  if (session.status === 'paired') setStatus(pairState, `Connected as ${pairedRole}.`, 'ok');
+  else if (session.status === 'unpaired') setStatus(pairState, 'Pair this browser with an author code before recording, labeling, or coaching.', 'warn');
+  else if (session.status === 'unavailable') setStatus(pairState, `Pairing state unknown: ${session.message}`, 'warn');
 }
 element<HTMLFormElement>('#pair-form').addEventListener('submit', async event => {
   event.preventDefault();
   const input = element<HTMLInputElement>('#pair-code');
   setStatus(pairState, 'Pairing…');
-  try {
-    const response = await fetch('/api/pair', {
-      method: 'POST', headers: { 'content-type': 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(5000),
-      body: JSON.stringify({ code: input.value, client: 'browser' }),
-    });
-    if (!response.ok) throw new Error(response.status === 401 ? 'Code not accepted. Codes are single-use and expire after five minutes.' : `Pairing failed (${response.status})`);
-    input.value = '';
-    await refreshPairing();
-  } catch (error) {
-    setStatus(pairState, error instanceof Error ? error.message : 'Pairing failed.', 'warn');
-  }
+  const result = await pairBrowser(input.value, pairingFetch);
+  if (!result.ok) { setStatus(pairState, result.message, 'warn'); return; }
+  input.value = '';
+  await refreshPairing();
 });
 void refreshPairing();
 
@@ -307,12 +291,12 @@ function currentSteps(): CoachStep[] {
 function populateSteps() {
   const steps = currentSteps();
   stepsSelect.innerHTML = steps.map((step, index) => `<option value="${escapeHtml(step.id)}">${index + 1}. ${escapeHtml(step.title)}</option>`).join('');
-  if (coach) { coach.dispose(); coach = null; renderMode('idle'); }
+  if (coach) { coach.dispose(); coach = null; renderMode('idle', ''); }
 }
-function renderMode(mode: string, note = '') {
+function renderMode(mode: string, note?: string) {
   modeBadge.textContent = mode;
   modeBadge.dataset.mode = mode;
-  element('#coach-note').textContent = note;
+  if (note !== undefined) element('#coach-note').textContent = note;
   askButton.disabled = !(mode === 'live' || mode === 'listening');
   askButton.textContent = mode === 'listening' ? 'Stop listening' : 'Ask by voice';
   element<HTMLButtonElement>('#coach-repeat').disabled = mode === 'idle' || mode === 'connecting';
@@ -353,31 +337,36 @@ element('#coach-connect').addEventListener('click', async () => {
   stepRevision = 0;
   stepNumberByRevision.clear();
   stepNumberByRevision.set(0, stepsSelect.selectedIndex + 1);
-  coach = createCoach({ context: buildContext(), audioSink: element<HTMLAudioElement>('#coach-audio') });
-  coach.onState(state => renderMode(state.mode, state.liveClosed ? 'Live session ended; text answers continue.' : ''));
+  const active = coach = createCoach({ context: buildContext(), audioSink: element<HTMLAudioElement>('#coach-audio') });
+  // Why this coach is text-only; later state changes and questions must not wipe it.
+  let textNote = '';
+  coach.onState(state => renderMode(state.mode, state.mode !== 'text' ? '' : textNote || (state.liveClosed ? 'Live session ended; text answers continue.' : '')));
   coach.onTranscript(entry => {
     if (entry.stale) { element('#coach-note').textContent = 'Step changed; the previous spoken answer was cut off. Ask again.'; return; }
     appendLog(entry.role, entry.delta, entry.stepRevision);
   });
-  coach.onLiveError(error => { element('#coach-note').textContent = `Live session error: ${error.code}`; });
+  coach.onLiveError(error => { textNote = error.message; element('#coach-note').textContent = textNote; });
   coach.onAnswer(answer => {
     element('#coach-answer').textContent = answer.answer;
     element('#coach-source').textContent = `${answer.source}${answer.model ? ` (${answer.model})` : ''}`;
   });
-  renderMode('connecting');
-  const mode = await coach.connect();
-  const textNote = pairedRole ? 'Paired server: these steps are not a saved guide, so answers use the local fallback.' : 'Live coach unavailable; using text answers.';
-  renderMode(mode, mode === 'text' ? textNote : '');
+  renderMode('connecting', '');
+  const mode = await active.connect();
+  if (coach !== active) return;
+  if (mode === 'text') textNote = `${textNote || 'Live coach unavailable; using text answers.'}${pairedRole ? ' Paired server: these steps are not a saved guide, so answers use the local fallback.' : ''}`;
+  renderMode(mode, textNote);
 });
 askButton.addEventListener('click', () => { coach?.ask(); });
 askTextButton.addEventListener('click', async () => {
   const question = element<HTMLInputElement>('#question').value.trim();
-  if (!coach || !question || askInFlight) return;
+  const active = coach;
+  if (!active || !question || askInFlight) return;
   askInFlight = true;
-  renderMode(coach.state.mode);
-  const answer = await coach.askText(question);
+  renderMode(active.state.mode);
+  const answer = await active.askText(question);
   askInFlight = false;
-  renderMode(coach.state.mode);
+  renderMode(coach?.state.mode ?? 'idle');
+  if (coach !== active) return;
   if (!answer) element('#coach-answer').textContent = 'Answer dropped: the step changed before it arrived.';
 });
 element('#coach-repeat').addEventListener('click', () => {

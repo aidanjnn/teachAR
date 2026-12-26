@@ -44,6 +44,21 @@ describe('createNarrationRecorder failure handling', () => {
     await expect(recorder.start()).rejects.toMatchObject({ code: 'unsupported' });
     expect(stopped).toEqual(['audio']);
   });
+  it('refuses at start, not after the take, when permission was granted too late to sync', async () => {
+    const { stream, stopped } = fakeStream();
+    let clock = 0;
+    const fake = {
+      state: 'inactive' as RecordingState, onstart: null as (() => void) | null,
+      start() { this.state = 'recording'; this.onstart?.(); }, stop() { this.state = 'inactive'; },
+    };
+    const recorder = createNarrationRecorder({
+      epochMs: 0, now: () => clock, isTypeSupported: () => true, getUserMedia: async () => { clock = 5_001; return stream; },
+      createRecorder: () => fake as unknown as MediaRecorder,
+    });
+    await expect(recorder.start()).rejects.toMatchObject({ code: 'sync-failed' });
+    expect(fake.state).toBe('inactive');
+    expect(stopped).toEqual(['audio']);
+  });
   it('does not hang when the recorder is already inactive at stop time', async () => {
     const { stream } = fakeStream();
     let clock = 0;
@@ -111,6 +126,8 @@ describe('createNarrationRecorder limits', () => {
     await recorder.start();
     fake.emit();
     fake.emit();
+    // The recorder flushes a last small chunk on stop; after a dropped one it would leave a hole.
+    fake.ondataavailable?.({ data: new Blob(['x']) } as BlobEvent);
     const result = await recorder.stop();
     expect(result.limitReached).toBe('size');
     expect(result.blob.size).toBe(600);

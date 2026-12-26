@@ -56,7 +56,6 @@ export interface NarrationRecorder {
   readonly state: 'idle' | 'recording' | 'stopped';
   start(): Promise<void>;
   stop(): Promise<NarrationRecording>;
-  dispose(): void;
 }
 
 export function createNarrationRecorder(options: NarrationRecorderOptions): NarrationRecorder {
@@ -99,7 +98,6 @@ export function createNarrationRecorder(options: NarrationRecorderOptions): Narr
       const blob = new Blob(chunks, { type: active.mimeType || mime });
       if (blob.size === 0) throw new NarrationError('no-audio', 'No audio was captured.');
       const audioStartOffsetMs = Math.round(startEventAt - options.epochMs);
-      if (Math.abs(audioStartOffsetMs) > 5_000) throw new NarrationError('sync-failed', 'Audio started too far from the recording epoch.');
       const capture = NarrationCaptureSchema.parse({
         mimeType: normalizeMimeType(active.mimeType, mime),
         durationMs: Math.min(MAX_RECORDING_DURATION_MS, Math.max(1, Math.round(stopAt - startEventAt))),
@@ -142,8 +140,8 @@ export function createNarrationRecorder(options: NarrationRecorderOptions): Narr
       bytes = 0;
       active.ondataavailable = event => {
         if (event.data.size === 0) return;
-        // Enforce the byte limit as data arrives; the chunk that would overflow is not kept.
-        if (bytes + event.data.size > maxBytes) { autoStop('size'); return; }
+        // Enforce the byte limit as data arrives; neither the chunk that would overflow nor anything after it is kept.
+        if (bytes + event.data.size > maxBytes) { bytes = Infinity; autoStop('size'); return; }
         chunks.push(event.data);
         bytes += event.data.size;
       };
@@ -154,6 +152,11 @@ export function createNarrationRecorder(options: NarrationRecorderOptions): Narr
           active.onerror = () => reject(new NarrationError('no-audio', 'The recorder failed to start.'));
           try { active.start(timesliceMs); } catch { reject(new NarrationError('no-audio', 'The recorder failed to start.')); }
         });
+        // Check before anyone speaks: a slow permission prompt must not cost a finished take.
+        if (Math.abs(Math.round(startEventAt - options.epochMs)) > 5_000) {
+          active.stop();
+          throw new NarrationError('sync-failed', 'Audio started too far from the recording epoch.');
+        }
       } catch (error) {
         stopTracks();
         throw error;
@@ -165,12 +168,6 @@ export function createNarrationRecorder(options: NarrationRecorderOptions): Narr
       if (finishing) return finishing;
       if (state !== 'recording') throw new NarrationError('not-recording', 'Nothing is recording.');
       return finish(null);
-    },
-    dispose() {
-      clearDurationTimer();
-      if (recorder && recorder.state !== 'inactive') { try { recorder.stop(); } catch { /* already stopped */ } }
-      stopTracks();
-      state = 'stopped';
     },
   };
 }
