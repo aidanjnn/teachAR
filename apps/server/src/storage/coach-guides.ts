@@ -5,16 +5,6 @@ import { z } from 'zod';
 import { CoachGuidePublishSchema, CoachGuideSchema, type CoachGuide } from '@trail/contracts';
 import { StoreError } from './files.js';
 
-/** The shape `routes/voice.ts` grounds on; kept structural so storage does not import route code. */
-export interface CoachGuideSource {
-  id: string;
-  revision: number;
-  status: 'ready';
-  title: string;
-  layoutNotes?: string;
-  steps: readonly { id: string; title: string; instruction: string }[];
-}
-
 /**
  * Published step text for tutorials that live only in a browser. A guide is always ready: publishing is the
  * expert's review act. Files are small JSON documents written atomically; everything is held in memory after recovery.
@@ -69,14 +59,6 @@ export class CoachGuideStore {
   async get(id: string): Promise<CoachGuide | null> {
     if (!z.uuid().safeParse(id).success) return null;
     return this.guides.get(id) ?? null;
-  }
-
-  asCoachSource(guide: CoachGuide): CoachGuideSource {
-    return {
-      id: guide.id, revision: guide.revision, status: 'ready', title: guide.title,
-      ...(guide.layoutNotes !== undefined ? { layoutNotes: guide.layoutNotes } : {}),
-      steps: guide.steps.map(step => ({ id: step.id, title: step.title, instruction: step.instruction })),
-    };
   }
 
   private remember(guide: CoachGuide) {

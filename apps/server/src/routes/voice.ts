@@ -26,7 +26,7 @@ export interface CoachTutorialSource {
   /** Learners may only be coached from ready tutorials; authors may test drafts. Omitted means ready. */
   status?: 'draft' | 'ready';
   title?: string;
-  layoutNotes?: string;
+  layoutNotes?: string | undefined;
   steps: readonly { id: string; title: string; instruction: string }[];
 }
 const LOOKUP_TIMEOUT_MS = 2_000;

@@ -75,12 +75,7 @@ export async function createApp(
     const coachGuides = new CoachGuideStore(config.dataDir);
     await coachGuides.recover();
     const primary = resolveTutorial;
-    resolveTutorial = async id => {
-      const stored = await primary(id);
-      if (stored) return stored;
-      const guide = await coachGuides.get(id);
-      return guide ? coachGuides.asCoachSource(guide) : null;
-    };
+    resolveTutorial = async id => (await primary(id)) ?? coachGuides.get(id);
     await registerCoachGuideRoutes(app, coachGuides, options.auth);
     relay.bindTutorials(repository);
     await registerStorageRoutes(app, repository, options.auth);
