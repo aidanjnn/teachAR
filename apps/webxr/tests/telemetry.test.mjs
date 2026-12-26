@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Telemetry, isOpaqueId, sanitizeTelemetryData } from '../public/telemetry.mjs';
+import { readFileSync } from 'node:fs';
+import { Telemetry, TELEMETRY_ENUMS, isOpaqueId, sanitizeTelemetryData } from '../public/telemetry.mjs';
 import { initializeSentry, sanitizeError, sanitizeTransaction, sanitizeLog, createPrivateTransport, createReplayProjector } from '../public/telemetry-sentry.mjs';
 
 const SECRET = 'PRIVATE_CAMERA_TRANSCRIPT_TOKEN_SENTINEL';
@@ -187,4 +188,15 @@ test('Replay transport projection preserves safe DOM updates and excludes privat
   assert.equal(project(staleChild), null, 'Removed subtree IDs must no longer authorize text');
   assert.equal(project(new Uint8Array([1, 2, 3])), null);
   assert.equal(project('invalid'), null);
+});
+
+test('every headset button and screen is a named control or mode, so none is silently unobserved', () => {
+  const ui = readFileSync(new URL('../public/tutorial-ui.mjs', import.meta.url), 'utf8');
+  const quoted = text => [...text.matchAll(/'([a-zA-Z-]+)'/g)].map(match => match[1]);
+  const controls = [...ui.matchAll(/\bb\(([^,()]+),/g)].flatMap(match => quoted(match[1]))
+    .concat([...ui.matchAll(/\bid:('[a-zA-Z-]+')/g)].flatMap(match => quoted(match[1])), ['left', 'right', 'both'].map(side => `hands-${side}`));
+  const modes = [...ui.matchAll(/\bcase ('[a-z-]+')/g)].flatMap(match => quoted(match[1]));
+  assert(controls.includes('voice-open') && controls.includes('voice-stop') && modes.includes('step-ready'));
+  assert.deepEqual([...new Set(controls)].filter(id => !TELEMETRY_ENUMS.control.includes(id)), []);
+  assert.deepEqual([...new Set(modes)].filter(mode => !TELEMETRY_ENUMS.mode.includes(mode)), []);
 });

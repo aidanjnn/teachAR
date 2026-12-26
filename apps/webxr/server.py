@@ -4,7 +4,6 @@ import json
 import os
 import threading
 import time
-import uuid
 import secrets
 import ai_verifier
 from progression import CheckpointGate
@@ -144,9 +143,12 @@ def decode_image(encoded):
     # Header dimensions are inspected before OpenCV allocates decoded pixels.
     import io
     from PIL import Image
-    with Image.open(io.BytesIO(raw)) as header:
-        if header.format not in ("JPEG","PNG") or header.width>1600 or header.height>1600:
-            raise ValueError("Use JPEG/PNG no larger than 1600 pixels per side.")
+    try:
+        with Image.open(io.BytesIO(raw)) as header:
+            if header.format not in ("JPEG","PNG") or header.width>1600 or header.height>1600:
+                raise ValueError("Use JPEG/PNG no larger than 1600 pixels per side.")
+    except (OSError,Image.DecompressionBombError):
+        raise ValueError("Invalid image.") from None
     image = cv2.imdecode(np.frombuffer(raw,np.uint8),cv2.IMREAD_COLOR)
     if image is None:
         raise ValueError("Invalid image.")
@@ -247,7 +249,7 @@ class Handler(BaseHTTPRequestHandler):
                 "telemetry.mjs", "telemetry-sentry.mjs", "telemetry-runtime.mjs",
                 "telemetry-panel.mjs", "telemetry-friction.mjs", "telemetry.css",
                 "vendor/sentry.mjs", "vendor/SENTRY-LICENSE.txt")})
-            if path not in files:
+            if path not in files or not (ROOT/"public"/files[path]).is_file():
                 return self.send(404,{"error":"Not found"})
             file = ROOT/"public"/files[path]
             mime = "model/gltf-binary" if file.suffix==".glb" else "text/javascript" if file.suffix in (".js",".mjs") else "text/css" if file.suffix==".css" else "text/plain" if file.suffix==".txt" else "text/html"

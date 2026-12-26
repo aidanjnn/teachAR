@@ -55,3 +55,41 @@ test('one live voice adapts Home to the selected tutorial, without publishing a 
   await voice.observe();assert.equal(contexts.length,2);voice.stop();guide.tutorial.revision++;await voice.observe();assert.equal(contexts.length,2);assert.ok(disposed>=2);
  }finally{voice.stop();}
 });
+
+test('a failed or dropped start stays off: later navigation never reopens the microphone or replaces the error',async t=>{
+ let status='unavailable',mics=0,states=null;
+ const runtime={sessionState:async()=>({status,message:'Server down'}),createCoach:options=>({connect:async()=>{await options.getUserMedia({});return 'listening';},onState(h){states=h;},onTranscript(){},onAnswer(){},onLiveError(){},dispose(){}})};
+ const guide={mode:'home',epoch:1,tutorial:{id:'t',revision:2,completion:{revision:2},title:'Real tutorial',steps:[{id:'s1',title:'First',instruction:'Move forward'}]},notify(){}};
+ const voice=new LiveVoiceControls(guide,{runtime,getUserMedia:async()=>{mics++;return {getTracks:()=>[]};}});
+ try{
+  t.mock.timers.enable({apis:['setTimeout']});
+  await voice.start();assert.equal(voice.active,false);assert.match(voice.message,/Server down/);
+  status='no-pairing';guide.mode='learn';await voice.observe();assert.equal(mics,0,'navigation is not a request to listen');
+  t.mock.timers.tick(600000);assert.match(voice.message,/Server down/);
+  await voice.start();assert.equal(mics,1);assert.equal(voice.active,true);
+  states({mode:'text'});assert.equal(voice.active,false);guide.mode='home';await voice.observe();assert.equal(mics,1,'a dropped session waits for Enable');
+ }finally{voice.stop();}
+});
+
+for(const [name,resume] of [['fails',()=>Promise.reject(Error('no audio device'))],['never starts',()=>new Promise(()=>{})]])test(`a level meter that ${name} neither blocks voice nor strands the microphone`,async t=>{
+ let stopped=0;const saved=globalThis.AudioContext;
+ globalThis.AudioContext=class{resume(){return resume();}createAnalyser(){return {getFloatTimeDomainData(){}};}createMediaStreamSource(){return {connect(){}};}async close(){}};
+ t.after(()=>{globalThis.AudioContext=saved;});
+ const runtime={sessionState:async()=>({status:'no-pairing'}),createCoach:options=>{let stream;return {connect:async()=>{stream=await options.getUserMedia({});return 'listening';},onState(){},onTranscript(){},onAnswer(){},onLiveError(){},dispose(){stream?.getTracks().forEach(track=>track.stop());}};}};
+ const voice=new LiveVoiceControls({mode:'home',epoch:1,tutorial:{id:'t',revision:1,steps:[]},notify(){}},{runtime,getUserMedia:async()=>({getTracks:()=>[{stop(){stopped++;}}]})});
+ void voice.start();await new Promise(r=>setImmediate(r));
+ const active=voice.state;voice.stop();
+ assert.equal(active,'listening');assert.equal(stopped,1);
+});
+
+test('pairing while a start is pending is not a dropped session, and a silent server close says so',async()=>{
+ let release=null,created=0,states=null;const gate=new Promise(r=>{release=r;});
+ const runtime={pairBrowser:async()=>({status:'paired',role:'learner'}),sessionState:async()=>{await gate;return {status:'no-pairing'};},createCoach:()=>{created++;return {connect:async()=>'listening',onState(h){states=h;},onTranscript(){},onAnswer(){},onLiveError(){},dispose(){}};}};
+ const steps=[{id:'s1',title:'First',instruction:'Move forward'}],guide={mode:'learn',epoch:1,tutorial:{id:'a',revision:1,completion:{revision:1},title:'A',steps},notify(){}};
+ const voice=new LiveVoiceControls(guide,{runtime});
+ try{
+  const starting=voice.start();await voice.coach.pair('12345678');assert.equal(voice.active,true,'still starting');release();await starting;
+  guide.tutorial={...guide.tutorial,id:'b'};await voice.observe();assert.equal(created,2,'voice follows the newly opened tutorial');
+  states({mode:'text'});assert.equal(voice.active,false);assert.match(voice.message,/disconnected/);
+ }finally{voice.stop();}
+});

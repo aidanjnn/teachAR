@@ -38,7 +38,7 @@ function writeMap(storage,map){try{storage?.setItem(GUIDE_MAP_KEY,JSON.stringify
  * it is loaded lazily from /vendor/trail-coach.js unless injected, so tests never touch the network or a microphone.
  */
 export function createTutorCoach({runtime=null,fetchImpl=(input,init)=>fetch(input,init),storage=globalThis.localStorage,audioSink=null,tell=()=>{},continuous=false,actionContext,onAction,getUserMedia}={}){
-  let api=null,loaded=runtime,attemptId=null,epoch=0,captionAt=0,startGeneration=0,captionStreaming=false;
+  let api=null,loaded=runtime,attemptId=null,epoch=0,currentStep=null,captionAt=0,startGeneration=0,captionStreaming=false;
   const state={mode:'idle',listenRequested:false,pairing:'unknown',role:null,grounded:false,reason:null,error:null,caption:'',tutorialId:null,tutorialRevision:null};
   const stateHandlers=new Set(),captionHandlers=new Set();
   const snapshot=()=>({...state});
@@ -95,7 +95,7 @@ export function createTutorCoach({runtime=null,fetchImpl=(input,init)=>fetch(inp
 
   async function start(tutorial,step,currentEpoch=0){
     // Any stop() or tutorial change while this start is still awaiting cancels it; nothing is created or connected afterwards.
-    stop();
+    stop();epoch=currentEpoch;currentStep=step;
     const generation=++startGeneration;
     const cancelled=()=>generation!==startGeneration;
     const rt=await load();
@@ -105,11 +105,13 @@ export function createTutorCoach({runtime=null,fetchImpl=(input,init)=>fetch(inp
     if(session.status==='unpaired'){state.pairing='unpaired';state.role=null;state.reason='unpaired';state.error=session.message||null;emit();return snapshot();}
     if(session.status==='unavailable'){state.pairing='unknown';state.reason='server_unavailable';state.error=session.message||'The server is not answering.';emit();return snapshot();}
     state.pairing=session.status==='paired'?'paired':'none';state.role=session.role||null;state.error=null;
-    epoch=currentEpoch;attemptId=uuid();state.tutorialId=tutorial.id;state.tutorialRevision=tutorial.revision;state.caption='';
+    attemptId=uuid();state.tutorialId=tutorial.id;state.tutorialRevision=tutorial.revision;state.caption='';
     const guide=session.status==='no-pairing'?{id:tutorial.id,revision:tutorial.revision,grounded:false,reason:'no-pairing'}:await ensureGuide(tutorial);
     if(cancelled())return snapshot();
     state.grounded=guide.grounded;state.reason=guide.reason;
-    const context=coachContextFor(tutorial,guide,{runId:uuid(),attemptId,stepId:step.id,epoch});
+    // The learner may have changed step during the awaits above; onStep had no coach to tell yet.
+    const stepId=tutorial.steps.some(s=>s.id===currentStep.id)?currentStep.id:step.id;
+    const context=coachContextFor(tutorial,guide,{runId:uuid(),attemptId,stepId,epoch});
     const created=rt.createCoach({context,fetchImpl,continuous,actionContext,onAction,getUserMedia,...(audioSink?{audioSink}:{})});
     api=created;
     created.onState(s=>{if(api!==created)return;state.mode=s.mode;state.listenRequested=!!s.listenRequested;emit();});
@@ -122,7 +124,7 @@ export function createTutorCoach({runtime=null,fetchImpl=(input,init)=>fetch(inp
     if(api===created&&!cancelled()){state.mode=mode;emit();}
     return snapshot();
   }
-  function onStep(step,currentEpoch){epoch=currentEpoch;api?.setStep(step.id,Math.max(0,Math.floor(currentEpoch||0)));}
+  function onStep(step,currentEpoch){epoch=currentEpoch;currentStep=step;api?.setStep(step.id,Math.max(0,Math.floor(currentEpoch||0)));}
   function onAttempt(){if(!api)return;attemptId=uuid();api.setAttempt(attemptId);}
   function ask(){if(continuous&&api?.state.mode==='listening')return;api?.ask();}
   function askText(question){return api?api.askText(question):Promise.resolve(null);}

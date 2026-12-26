@@ -1,4 +1,5 @@
 import base64
+import io
 import json
 import itertools
 import sys
@@ -13,6 +14,7 @@ from unittest.mock import patch
 
 import cv2
 import numpy as np
+from PIL import Image
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import server
@@ -204,6 +206,18 @@ class HTTPTests(unittest.TestCase):
         self.assertEqual(self.post('/api/check',{})['verdict'],'pass')
         self.upload(scene((2,1,0)))
         self.assertEqual(self.post('/api/check',{})['verdict'],'fail')
+
+    def test_undecodable_images_get_a_json_error(self):
+        huge=io.BytesIO();Image.new('1',(20000,20000)).save(huge,'PNG')
+        for raw in [b'not an image',huge.getvalue()]:
+            with self.subTest(size=len(raw)),self.assertRaises(urllib.error.HTTPError) as result:
+                self.post('/api/frame',{'image':base64.b64encode(raw).decode(),'source':'upload'})
+            self.assertEqual(result.exception.code,400)
+
+    def test_missing_optional_coach_bundle_is_404(self):
+        with tempfile.TemporaryDirectory() as empty,patch.object(server,'ROOT',Path(empty)):
+            with self.assertRaises(urllib.error.HTTPError) as result:urllib.request.urlopen(self.base+'/vendor/trail-coach.js')
+        self.assertEqual(result.exception.code,404)
 
     def test_cross_origin_write_rejected(self):
         with self.assertRaises(urllib.error.HTTPError) as result:self.post('/api/reference',{},'https://unrelated.invalid')

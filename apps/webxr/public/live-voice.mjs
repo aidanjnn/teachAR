@@ -14,10 +14,11 @@ export class LiveVoiceControls {
   const measuredMedia=async constraints=>{
    const generation=this.generation,stream=await (getUserMedia||((c)=>navigator.mediaDevices.getUserMedia(c)))(constraints);
    if(generation!==this.generation||!globalThis.AudioContext)return stream;
-   const context=new AudioContext();this.meterContext=context;await context.resume();
-   if(generation!==this.generation||this.meterContext!==context){void context.close().catch(()=>{});return stream;}
+   // The meter is decoration: a broken or stalled audio device must not hold back the microphone's owner.
+   try{const context=new AudioContext();this.meterContext=context;void context.resume().catch(()=>{});
    const analyser=context.createAnalyser();analyser.fftSize=256;const source=context.createMediaStreamSource(stream);source.connect(analyser);const data=new Float32Array(analyser.fftSize);
-   this.meterTimer=setInterval(()=>{analyser.getFloatTimeDomainData(data);this.inputLevel=this.active&&this.visible()?Math.sqrt(data.reduce((n,v)=>n+v*v,0)/data.length):0;},80);return stream;
+   this.meterTimer=setInterval(()=>{analyser.getFloatTimeDomainData(data);this.inputLevel=this.active&&this.visible()?Math.sqrt(data.reduce((n,v)=>n+v*v,0)/data.length):0;},80);}catch{/* no level display */}
+   return stream;
   };
   // The last action applied, from either path, with the utterance that carried it when the transcript did.
   this.recent=null;
@@ -34,7 +35,18 @@ export class LiveVoiceControls {
    // A new learner utterance that is not the same command ends the echo window, so a genuine second request is not mistaken for a repeat.
    onUtterance:text=>{if(this.recent&&!(COMMAND_PHRASES[this.recent.action]||[]).includes(text))this.recent=null;}});
   this.coach.onCaption(entry=>{if(entry.source)return;if(entry.role==='learner')this.matcher.push(entry.delta);else this.matcher.flush();});
-  this.coach.onState(s=>{this.state=s.mode==='listening'?'listening':s.mode;this.active=['connecting','live','listening'].includes(s.mode);if(s.error)this.message=s.error;if(['idle','text'].includes(s.mode)){clearInterval(this.meterTimer);void this.meterContext?.close().catch(()=>{});this.meterContext=null;}});
+  let coachMode='idle';
+  this.coach.onState(s=>{
+   if(s.error)this.message=s.error;
+   // Pairing and other updates repeat the current mode; only a change of mode says anything about the session.
+   if(s.mode===coachMode)return;
+   const wasLive=['live','listening'].includes(coachMode);coachMode=s.mode;
+   this.state=s.mode;this.active=['connecting','live','listening'].includes(s.mode);
+   // A failed or dropped session is off until Enable is pressed again; observe() must not reopen the microphone.
+   if(['idle','text'].includes(s.mode)){
+    if(wasLive&&!s.error)this.message='Live voice disconnected. Enable again to continue.';
+    this.requested=false;clearTimeout(this.timer);clearInterval(this.meterTimer);void this.meterContext?.close().catch(()=>{});this.meterContext=null;
+   }});
 
  }
  execute(action,source,utterance){
@@ -62,14 +74,8 @@ export class LiveVoiceControls {
   const tutorial=this.authoring?{id:'trail-app-controls-v1',revision:0,title:'Trail recording controls',setup:'Only explain app and recording controls. A task has not been opened for live coaching; do not invent task instructions.',steps:[{id:'recording-controls',title:'Record a demonstration',instruction:'Save ends a step. Record starts another step. Finish saves the tutorial. Pause and resume control the current recording.'}]}:g.tutorial;
   try{const result=await this.coach.start(tutorial,this.authoring?tutorial.steps[0]:g.player?.step||tutorial.steps[0],g.epoch);
    if(generation!==this.generation)return;
-   if(!['live','listening'].includes(result.mode)){this.active=false;this.state='off';this.message=result.error||'Live voice unavailable. Buttons and gestures still work.';}else this.message='Live voice ready';
-   this.timer=setTimeout(()=>this.stop('Voice session ended. Enable again to continue.'),600000);
+   if(!['live','listening'].includes(result.mode)){this.requested=false;this.active=false;this.state='off';this.message=result.error||'Live voice unavailable. Buttons and gestures still work.';}else{this.message='Live voice ready';this.timer=setTimeout(()=>this.stop('Voice session ended. Enable again to continue.'),600000);}
   }catch(e){if(generation===this.generation)this.stop(e.message);}
- }
- muteFor(ms){
-  // Local announcements already use cues while live voice is active. Hidden tabs
-  // stop the stream altogether rather than silently leaving a microphone open.
-  if(!this.visible())this.stop('Voice paused while the experience is hidden.');
  }
  stop(message='Voice off'){this.requested=false;this.generation++;this.matcher?.reset();this.recent=null;clearTimeout(this.timer);clearInterval(this.meterTimer);void this.meterContext?.close().catch(()=>{});this.meterContext=null;this.coach.stop();this.active=false;this.state='off';this.busy=false;this.inputLevel=0;this.message=message;}
 }

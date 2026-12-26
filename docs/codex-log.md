@@ -1619,3 +1619,10 @@ claim: 14 focused provider/prompt tests and server build passed.
 - **Request:** same repository-wide review and fix pass; server, vision and contracts scope.
 - **Change:** a storage folder left behind by a failed first write no longer stops startup or empties a library; recordings between 32 and 64 MiB of JSON can be read back after finalizing, matching the documented storage limit; an API without pairing accepts loopback hosts only; relative TLS paths resolve from the repository root like `DATA_DIR`; expired label deadlines report `timeout`. Removed the coach-guide adapter, a duplicate JSON parser, unused live-session fields and duplicated WAV header checks.
 - **Evidence:** each fix has a regression that failed first, including a full 3,600-frame two-hand recording. No live provider, TLS certificate or headset run.
+
+### 2026-12-26 — Live voice, telemetry and local server fixes
+
+- **Request:** same repository-wide review and fix pass; WebXR voice, telemetry and Python scope.
+- **Change:** voice that failed to start, or dropped, stays off until the user enables it again instead of reopening the microphone on the next screen; hiding the tab outside AR stops live voice; a broken audio-level meter no longer blocks voice or strands the microphone; a step change during coach startup is coached correctly; interaction diagnostics cover every rendered headset control and screen; the Python server answers malformed images with 400 and a missing bundle with 404. Removed the unreachable held-speech queue and a no-op cooldown.
+- **Review:** an independent pass found that pairing during a pending start was read as a dropped session; fixed with a regression, along with a stale "Live voice ready" message after a server-side close.
+- **Evidence:** each fix has a regression that failed first. Fake media and providers only; no live provider or headset run.
