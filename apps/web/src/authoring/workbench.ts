@@ -134,10 +134,12 @@ export function mountWorkbench(root: HTMLElement) {
     }
     const canonical = RecordingSchema.parse({ ...original, id });
     const chunks: typeof frames[] = [];
-    let chunk: typeof frames = [];
+    let chunk: typeof frames = []; let bytes = 1;
     for (const frame of frames) {
-      if (new TextEncoder().encode(JSON.stringify([...chunk, frame])).length > 1024 * 1024 && chunk.length) { chunks.push(chunk); chunk = []; }
-      chunk.push(frame);
+      // Each frame costs its JSON plus one separator, so a chunk is exactly its serialized array. Boundaries must stay stable for resumed uploads.
+      const size = new TextEncoder().encode(JSON.stringify(frame)).length + 1;
+      if (bytes + size > 1024 * 1024 && chunk.length) { chunks.push(chunk); chunk = []; bytes = 1; }
+      chunk.push(frame); bytes += size;
     }
     if (chunk.length) chunks.push(chunk);
     for (const [index, part] of chunks.entries()) { status(`Uploading motion ${index + 1} of ${chunks.length}…`); await api(`/api/recordings/${id}/motion/${index}`, { frames: part, sha256: await sha(part) }, 'PUT'); }
