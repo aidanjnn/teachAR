@@ -186,6 +186,45 @@ const assert=require('node:assert/strict');
       return failures;
     });
     assert.deepEqual(headset,[]);
+
+    // Desktop findings: instructions follow the open tutorial, older backups restore as copies and failures stay visible.
+    page.on('dialog',dialog=>dialog.accept());
+    const backup=await page.evaluate(async()=>{
+      const {syntheticTutorial}=await import('/tutorial-review.mjs'),{saveTutorial}=await import('/tutorial-store.mjs');
+      const current=syntheticTutorial();current.title='Backed up movement';current.steps.forEach((s,i)=>{s.instruction=`Backup step ${i+1}`;});
+      const older=structuredClone(current);current.revision=5;await saveTutorial(current);
+      const other=syntheticTutorial();other.title='Other movement';await saveTutorial(other);return older;
+    });
+    const open=async title=>{await page.locator('[data-route=library]').first().click();await page.locator('.library-item').filter({hasText:title}).first().getByRole('button',{name:'Open tutorial'}).click();await page.locator('#selected-edit').waitFor();};
+    const storage=broken=>page.evaluate(broken=>{
+      window.realTransaction??=IDBDatabase.prototype.transaction;
+      IDBDatabase.prototype.transaction=broken?function(stores,mode,...rest){if(mode==='readwrite')throw Error('Synthetic storage failure');return window.realTransaction.call(this,stores,mode,...rest);}:window.realTransaction;
+    },broken);
+    await page.reload();await page.locator('#browser-tools').evaluate(e=>e.open=true);
+    await open('Backed up movement');
+    assert.equal(await page.locator('#tutorial-instructions').inputValue(),'Backup step 1\nBackup step 2','Opening kept the previous tutorial’s instructions');
+    await open('Other movement');await page.locator('#selected-edit').click();
+    await page.locator('#import-tutorial').setInputFiles({name:'backup.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))});
+    await page.waitForFunction(()=>/Imported|Another tab/.test(document.querySelector('#review-status').textContent));
+    assert.match(await page.locator('#review-status').innerText(),/^Imported/,'An older backup was refused as a tab conflict');
+    assert.equal(await page.locator('#tutorial-instructions').inputValue(),'Backup step 1\nBackup step 2','Import kept the previous tutorial’s instructions');
+    assert.deepEqual(await page.evaluate(async()=>(await (await import('/tutorial-store.mjs')).listTutorials()).filter(t=>t.title==='Backed up movement').map(t=>t.revision).sort()),[0,5],'Import replaced the newer saved tutorial');
+    // A refused reorder must leave the editor on the step whose fields it shows.
+    await storage(true);await page.locator('#move-step-down').click();
+    await page.waitForFunction(()=>document.querySelector('#review-status').textContent.includes('Synthetic storage failure'));
+    await storage(false);await page.locator('#step-title').fill('Still first');await page.locator('#save-step-edits').click();
+    await page.waitForFunction(()=>document.querySelector('#review-status').textContent.includes('Instruction and expert review saved'));
+    assert.match(await page.locator('#step-list button').first().innerText(),/Still first/,'A failed reorder saved edits to the wrong step');
+    await open('Other movement');await storage(true);
+    await page.locator('#selected-rename').click();await page.locator('#rename-tutorial-title').fill('Unsaved name');await page.locator('#rename-tutorial-form button[type=submit]').click();
+    await page.waitForFunction(()=>document.querySelector('#notice').textContent.includes('Synthetic storage failure'),null,{timeout:5000});
+    assert(await page.locator('#rename-tutorial-form').isVisible(),'A failed rename closed as if it had worked');
+    await page.evaluate(()=>{document.querySelector('#notice').textContent='';});
+    await page.locator('#selected-delete').click();await page.locator('#selected-delete-confirm').click();
+    await page.waitForFunction(()=>document.querySelector('#notice').textContent.includes('Synthetic storage failure'),null,{timeout:5000});
+    assert(await page.locator('#selected-delete-confirm').isVisible(),'A failed delete left the tutorial as if it had worked');
+    await storage(false);await page.locator('#selected-delete-confirm').click();
+    await page.waitForFunction(()=>!document.querySelector('[data-screen=library]').hidden&&![...document.querySelectorAll('.library-item')].some(e=>e.textContent.includes('Other movement')));
     assert.deepEqual(errors,[]);console.log('PASS review regressions',result);
   }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1);});

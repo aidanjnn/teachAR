@@ -23,7 +23,7 @@ export function mountTutorialShell(guide,{isActive,tell}){
     const info=document.createElement('div'),title=document.createElement('strong'),meta=document.createElement('p'),button=document.createElement('button');
     title.textContent=t.title;meta.textContent=`${t.steps.length} recordings · ${t.completion?'Ready to follow':'Draft — needs review'}`;
     button.textContent='Open tutorial';button.dataset.tutorialEdit='';button.disabled=isActive();
-    button.onclick=()=>run(async()=>{await guide.replaceTutorial(validateTutorial(await findTutorial(t.id)));show('tutorial-detail');$('selected-tutorial-title').textContent=guide.tutorial.title;$('selected-tutorial-summary').textContent=`${guide.tutorial.steps.length} steps · ${guide.tutorial.completion?'Ready to follow':'Draft — needs review'}`;});
+    button.onclick=()=>run(async()=>{await guide.replaceTutorial(validateTutorial(await findTutorial(t.id)));$('tutorial-instructions').value=guide.tutorial.steps.map(s=>s.instruction).join('\n');show('tutorial-detail');$('selected-tutorial-title').textContent=guide.tutorial.title;$('selected-tutorial-summary').textContent=`${guide.tutorial.steps.length} steps · ${guide.tutorial.completion?'Ready to follow':'Draft — needs review'}`;});
     info.append(title,meta);row.append(info,button);host.append(row);
    }
    $('library-status').textContent=host.children.length?'':'No recordings yet. Create a tutorial to start.';
@@ -31,10 +31,10 @@ export function mountTutorialShell(guide,{isActive,tell}){
  }
  document.querySelectorAll('[data-route]').forEach(b=>b.onclick=()=>run(()=>show(b.dataset.route)));
  $('selected-rename').onclick=()=>run(()=>{$('delete-tutorial-confirm').hidden=true;$('rename-tutorial-form').hidden=false;$('rename-tutorial-title').value=guide.tutorial.title;$('rename-tutorial-title').focus();});
- $('rename-tutorial-form').onsubmit=e=>{e.preventDefault();run(async()=>{await guide.renameTutorial($('rename-tutorial-title').value);$('selected-tutorial-title').textContent=guide.tutorial.title;$('rename-tutorial-form').hidden=true;});};
+ $('rename-tutorial-form').onsubmit=e=>{e.preventDefault();run(async()=>{await guide.renameTutorial($('rename-tutorial-title').value);if(guide.problem)throw Error(guide.problem);$('selected-tutorial-title').textContent=guide.tutorial.title;$('rename-tutorial-form').hidden=true;});};
  $('selected-delete').onclick=()=>run(()=>{$('rename-tutorial-form').hidden=true;$('delete-tutorial-confirm').hidden=false;});
  $('selected-delete-cancel').onclick=()=>{$('delete-tutorial-confirm').hidden=true;};
- $('selected-delete-confirm').onclick=()=>run(async()=>{await guide.removeTutorial();$('delete-tutorial-confirm').hidden=true;show('library');});
+ $('selected-delete-confirm').onclick=()=>run(async()=>{await guide.removeTutorial();if(guide.problem)throw Error(guide.problem);$('delete-tutorial-confirm').hidden=true;show('library');});
  $('selected-edit').onclick=()=>run(()=>show('review'));
  $('selected-follow').onclick=()=>run(()=>{show('home');$('launch-title').textContent='Follow inside AR';$('launch-help').textContent='Enter AR, open Library and choose your tutorial, then Follow to place its workspace.';$('enter').scrollIntoView({block:'center'});});
  $('create-tutorial').onclick=()=>run(async()=>{await guide.replaceTutorial(newTutorial(`Tutorial ${new Date().toLocaleDateString()}`));$('tutorial-instructions').value='';show('create');});

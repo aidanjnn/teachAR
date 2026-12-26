@@ -361,7 +361,7 @@ async function enterAR() {
         const title=$('tutorial-title').value.slice(0,120)||'Untitled tutorial',setup=$('tutorial-setup').value.slice(0,2000);
         if(title!==guide.tutorial.title||setup!==guide.tutorial.setup){if(setup!==guide.tutorial.setup)guide.tutorial.steps.forEach(s=>{s.reviewed=false;s.acceptance=null;});guide.tutorial.title=title;guide.tutorial.setup=setup;guide.changed();}
         guide.cleanSave=!!guide.tutorial.save_position;guide.alignmentEnabled=$('palm-zones').checked;
-        guide.instructions=$('tutorial-instructions').value.split('\n').map(s=>s.trim());
+        guide.instructions=$('tutorial-instructions').value.split('\n').map(s=>s.trim().slice(0,240));
       }
       panelNeedsPlace=true;guide.begin(tutorialMode?'home':undefined);if(tutorialMode)guide.nextEntry=null;
       renderer.xr.getReferenceSpace().addEventListener('reset',()=>{spatial?.reset();panelNeedsPlace=true;if(tutorialMode){guide.trackingOriginChanged();tell(guide.note||guide.problem);}else{guide.reset();tell('Tracking space changed. Mark the workspace again.');}});
