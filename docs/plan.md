@@ -175,12 +175,14 @@ pnpm check
 pnpm validate:fixtures
 pnpm test:e2e
 pnpm test:webxr
+pnpm test:simulation
 ```
 
 `pnpm check` covers TypeScript/API tests and builds, including verified WebXR
 assets. `pnpm test:webxr` covers Node motion/format tests, Python server tests and
 synthetic Chromium workflows on a private temporary server with provider
-credentials disabled. [CI](ci.md) runs the same applicable checks. Use focused
+credentials disabled. `pnpm test:simulation` drives the tutor with an emulated
+headset. [CI](ci.md) runs the same applicable checks. Use focused
 checks for smaller changes and reuse unchanged passing evidence.
 
 Software acceptance: startup from a fresh checkout; both product URLs work;

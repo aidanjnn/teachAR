@@ -25,6 +25,7 @@
     "dev:xr": "pnpm --filter @trail/webxr dev",
     "setup:webxr": "pnpm --filter @trail/webxr run setup",
     "test:webxr": "pnpm --filter @trail/webxr test",
+    "test:simulation": "pnpm --filter @trail/webxr test:simulation",
     "quest:open": "pnpm --filter @trail/webxr quest:open",
     "start:headset": "node scripts/start-headset.mjs"
   },

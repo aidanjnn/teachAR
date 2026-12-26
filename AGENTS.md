@@ -129,8 +129,8 @@ inputs, revisions, storage IDs, path containment, byte limits and stale replies.
 ## Checks and evidence
 
 Use [.agents/references/validation.md](.agents/references/validation.md). The full
-software gate is `pnpm check`, `pnpm validate:fixtures`, `pnpm test:e2e` and
-`pnpm test:webxr` after WebXR setup and Chromium installation. Focused edits use
+software gate is `pnpm check`, `pnpm validate:fixtures`, `pnpm test:e2e`,
+`pnpm test:webxr` and `pnpm test:simulation` after WebXR setup and Chromium installation. Focused edits use
 focused checks; reuse passing evidence when inputs remain unchanged. Report
 unavailable or failing checks; never weaken checks to get green results.
 

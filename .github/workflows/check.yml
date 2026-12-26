@@ -92,10 +92,32 @@ jobs:
       - name: Validate all GitHub Actions workflows
         run: '"$RUNNER_TEMP/actionlint" -color'
 
+  simulation:
+    name: Simulated headset scenarios
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build application
+        run: pnpm build
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Drive the tutor with a virtual headset
+        run: pnpm test:simulation
+
   # Preserve the original check name for existing branch-protection rules.
   check:
     if: ${{ always() }}
-    needs: [quality, browser, workflows]
+    needs: [quality, browser, simulation, workflows]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -103,9 +125,10 @@ jobs:
         env:
           QUALITY_RESULT: ${{ needs.quality.result }}
           BROWSER_RESULT: ${{ needs.browser.result }}
+          SIMULATION_RESULT: ${{ needs.simulation.result }}
           WORKFLOWS_RESULT: ${{ needs.workflows.result }}
         run: |
-          for result in "$QUALITY_RESULT" "$BROWSER_RESULT" "$WORKFLOWS_RESULT"; do
+          for result in "$QUALITY_RESULT" "$BROWSER_RESULT" "$SIMULATION_RESULT" "$WORKFLOWS_RESULT"; do
             if [[ "$result" != success ]]; then
               echo "::error::A required job did not succeed ($result)."
               exit 1

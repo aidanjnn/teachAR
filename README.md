@@ -200,6 +200,7 @@ The main API and vision service read these from the root `.env`:
 | `pnpm validate:fixtures` | Validate recording fixtures |
 | `pnpm test:e2e` | Desktop Playwright tests (run `pnpm build` first) |
 | `pnpm test:webxr` | WebXR Node, Python and isolated browser tests |
+| `pnpm test:simulation` | Emulated Quest 3 running the tutor end to end (run `pnpm build` first) |
 
 If a port is already in use, the launcher stops immediately. For an isolated
 stack, run `PORT=3201 DEV_WEB_PORT=5273 VISION_PORT=3202 pnpm dev:desktop`.
@@ -212,6 +213,7 @@ pnpm check
 pnpm validate:fixtures
 pnpm build && pnpm test:e2e
 pnpm setup:webxr && pnpm test:webxr
+pnpm test:simulation
 ```
 
 These tests need no provider credentials, and CI runs them on every pull request
