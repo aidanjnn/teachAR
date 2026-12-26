@@ -63,7 +63,7 @@ export class TutorialGuide extends HandGuide {
       this.autoPolishSummary='';
       if(this.takeGeneration===generation&&finished.steps.some(s=>s.narration&&!s.narration_issue&&!s.instruction_voice)){
         const controller=new AbortController();this.autoPolishController=controller;this.mode='polishing-tutorial';
-        const result=await polishTutorialInstructions(finished,{signal:controller.signal,services:this.instructionServices,wait:this.instructionWait,onProgress:p=>{this.autoPolishProgress=p;this.onChange?.();}});
+        const result=await polishTutorialInstructions(finished,{signal:controller.signal,services:this.instructionServices,onProgress:p=>{this.autoPolishProgress=p;this.onChange?.();}});
         if(controller.signal.aborted||this.takeGeneration!==generation||this.tutorial!==finished)return;
         this.autoPolishController=null;this.autoPolishProgress=null;
         this.autoPolishSummary=`${result.prepared} of ${result.total} instructions polished.${result.prepared<result.total?' Remaining steps use their original narration.':''}`;
