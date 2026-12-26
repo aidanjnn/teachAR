@@ -55,3 +55,18 @@ test('one live voice adapts Home to the selected tutorial, without publishing a 
   await voice.observe();assert.equal(contexts.length,2);voice.stop();guide.tutorial.revision++;await voice.observe();assert.equal(contexts.length,2);assert.ok(disposed>=2);
  }finally{voice.stop();}
 });
+
+test('a failed or dropped start stays off: later navigation never reopens the microphone or replaces the error',async t=>{
+ let status='unavailable',mics=0,states=null;
+ const runtime={sessionState:async()=>({status,message:'Server down'}),createCoach:options=>({connect:async()=>{await options.getUserMedia({});return 'listening';},onState(h){states=h;},onTranscript(){},onAnswer(){},onLiveError(){},dispose(){}})};
+ const guide={mode:'home',epoch:1,tutorial:{id:'t',revision:2,completion:{revision:2},title:'Real tutorial',steps:[{id:'s1',title:'First',instruction:'Move forward'}]},notify(){}};
+ const voice=new LiveVoiceControls(guide,{runtime,getUserMedia:async()=>{mics++;return {getTracks:()=>[]};}});
+ try{
+  t.mock.timers.enable({apis:['setTimeout']});
+  await voice.start();assert.equal(voice.active,false);assert.match(voice.message,/Server down/);
+  status='no-pairing';guide.mode='learn';await voice.observe();assert.equal(mics,0,'navigation is not a request to listen');
+  t.mock.timers.tick(600000);assert.match(voice.message,/Server down/);
+  await voice.start();assert.equal(mics,1);assert.equal(voice.active,true);
+  states({mode:'text'});assert.equal(voice.active,false);guide.mode='home';await voice.observe();assert.equal(mics,1,'a dropped session waits for Enable');
+ }finally{voice.stop();}
+});
