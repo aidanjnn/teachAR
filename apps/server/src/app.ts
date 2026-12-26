@@ -95,6 +95,11 @@ export async function createApp(
     const unsubscribe = relay.subscribe(() => inspection.guideChanged(auth.sessionId));
     await registerInspectionRoutes(app, { coordinator: inspection, authorizeLearner: request => auth.authorize(request, { roles: ['learner'], sessionId: auth.sessionId }) });
     app.addHook('onClose', async () => { unsubscribe(); inspection.close(); });
+  } else {
+    // Without pairing the loopback bind is the only guard; a rebound DNS name must not reach paid provider routes.
+    app.addHook('onRequest', async (request, reply) => {
+      if (!['127.0.0.1', 'localhost', '[::1]'].includes(request.hostname)) return reply.code(403).send({ error: 'Loopback requests only.' });
+    });
   }
   app.get('/api/health', async (_request, reply) => {
     const writable = await storageWritable(config.dataDir);

@@ -44,6 +44,16 @@ describe('local scaffold server', () => {
       expect((await app.inject('/.env')).body).not.toContain('do-not-serve');
     } finally { await app.close(); }
   });
+  it('rejects non-loopback hosts when pairing is off', async () => {
+    const app = await createApp(readConfig({ DATA_DIR: await temp() }));
+    try {
+      for (const url of ['/api/health', '/api/voice/commands/status', '/api/coach']) {
+        const method = url === '/api/health' ? 'GET' : 'POST';
+        expect((await app.inject({ method, url, headers: { host: 'attacker.example:3001' } })).statusCode).toBe(403);
+      }
+      for (const host of ['127.0.0.1:3001', 'localhost:3001', '[::1]:3001']) expect((await app.inject({ url: '/api/health', headers: { host } })).statusCode).toBe(200);
+    } finally { await app.close(); }
+  });
   it.each([{ PORT: '0' }, { PORT: '65536' }, { HOST: '0.0.0.0' }, { AI_PROVIDER: 'live' }, { HAPTICS_DRIVER: 'serial' }])('fails explicitly for unsupported configuration %j', env => {
     expect(() => readConfig(env)).toThrow('Invalid server configuration');
   });
