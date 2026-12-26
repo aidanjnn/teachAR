@@ -26,7 +26,10 @@ scenario({media:false,expected:/Quota exceeded/},async(s,check)=>{
   await check('export and import are lossless',async()=>{
     const [download]=await Promise.all([s.page.waitForEvent('download'),s.run(()=>document.getElementById('download-tutorial').click())]);
     const text=await require('node:fs/promises').readFile(await download.path(),'utf8'),before=await s.saved();assert.deepEqual(JSON.parse(text).steps,before.steps);
-    await s.importText(text);await s.sleep(800);assert.deepEqual((await s.saved()).steps,before.steps);
+    // Leave that tutorial first, so an import that does nothing cannot look like a lossless one.
+    await s.importTutorial({title:'Another lesson'});await s.importText(text);
+    await s.page.waitForFunction(id=>trail.guide.tutorial.id===id&&trail.guide.saveStatus==='saved',before.id,{timeout:8000});
+    const restored=await s.saved();assert.equal(restored.title,before.title);assert.deepEqual(restored.steps,before.steps);
   });
   await check('corrupt and hostile files leave the current work alone',async()=>{
     const before=await s.saved(),frames=[{t:0,left:null,right:[{p:[1e9,null,0]}]}];

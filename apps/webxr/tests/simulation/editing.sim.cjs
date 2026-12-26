@@ -8,9 +8,9 @@ scenario({},async(s,check)=>{
     await s.press('settings');await s.until('settings');await s.press('voice-open');await s.until('voice');await s.press('voice-back');await s.until('tutorial-detail');
   });
   await s.press('edit-current');await s.until('review-step');
-  await check('a photo asked for before placement places first, then is taken',async()=>{
+  await check('a photo asked for before placement returns to the step, where it can be taken',async()=>{
     await s.press('review-options');await s.press('verify');await s.until('start');await s.mark();await s.press('placement-ready');await s.until('review-step');
-    if(!await s.run(()=>!!trail.guide.pending)){await s.press('review-options');await s.press('verify');}
+    assert.equal(await s.run(()=>trail.guide.reviewIndex),0);await s.press('review-options');await s.press('verify');
     await s.page.waitForFunction(()=>trail.guide.tutorial.steps[0].reference,null,{timeout:8000});await s.until('review-step');
   });
   await check('trim shortens the saved step and asks for review again',async()=>{

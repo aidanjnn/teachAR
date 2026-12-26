@@ -52,7 +52,7 @@ credentials are disabled and runtime data is temporary. No live tutor is reused.
 The simulation job builds the app and runs `pnpm test:simulation`. An emulated Quest 3
 ([IWER](https://github.com/meta-quest/immersive-web-emulation-runtime), a development
 dependency) operates `/tutorial`, served by the real Trail API with mock providers,
-using tracked hands and pinches only. The scenarios cover recording, following at
+using tracked hands and pinches in AR. The scenarios cover recording, following at
 another position and heading, interruptions, editing, storage failures and spoken
 commands; a local WebRTC peer replaces the voice provider. Run one with
 `pnpm test:simulation voice`.

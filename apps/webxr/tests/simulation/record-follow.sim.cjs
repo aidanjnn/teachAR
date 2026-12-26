@@ -29,7 +29,10 @@ scenario({},async(s,check)=>{
     }));
   });
   await s.exit();await s.reload();await s.enter();
-  await check('after a reload the learner places it at another position and heading',async()=>{await s.open();await s.follow(A2,B2);});
+  await check('after a reload the learner places it at another position and heading',async()=>{
+    await s.open();await s.follow(A2,B2);const w=await s.run(()=>({origin:trail.guide.workspace.origin,x:trail.guide.workspace.x}));
+    assert(distance(w.origin,[A2[0],A2[1]-1.6,A2[2]])<.005,`origin ${w.origin}`);assert(distance(w.x,[Math.cos(turn),0,-Math.sin(turn)])<.02,`heading ${w.x}`);
+  });
   const recording=JSON.stringify(await s.saved());
 
   // Hand positions that put the learner's palms on a recorded frame.
@@ -38,6 +41,13 @@ scenario({},async(s,check)=>{
     const target=frame==='gate'?g.followEngine.target:frames.at(frame==='first'?0:-1);
     return Object.fromEntries(['left','right'].map(side=>{const to=toWorld(palm(target[side]),g.workspace),from=toWorld(palm(g.currentHands[side]),g.workspace);return [side,sim.hands[side].p.map((v,i)=>v+to[i]-from[i])];}));
   },frame);
+  await check('the demonstrated movement keeps its size and turns with the table',async()=>{
+    const first=await aim('first'),last=await aim('last');
+    for(const side of ['left','right']){
+      const [x,y,z]=delta(REST[side],FIRST[side]),expected=[x*Math.cos(turn)+z*Math.sin(turn),y,z*Math.cos(turn)-x*Math.sin(turn)],actual=delta(first[side],last[side]);
+      assert(distance(actual,expected)<.02,`${side}: ${actual}, expected ${expected}`);
+    }
+  });
   await check('Repeat & practise loops with sound and never completes by itself',async()=>{
     const r=await s.run(async()=>{const g=trail.guide,end=performance.now()+12000;let loops=0,last=0,audio=false,ghosts=false;
       while(performance.now()<end){const t=g.player.time;if(t<last-500)loops++;last=t;audio||=!!g.audioPlayer?.node;ghosts||=g.ghost.visible&&g.leftGhost.ghost.visible;await sim.sleep(30);}

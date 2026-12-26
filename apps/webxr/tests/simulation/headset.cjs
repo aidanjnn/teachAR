@@ -2,7 +2,8 @@
 // Emulation proves app behavior, never tracking quality, comfort or a physical result.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'@playwright/test');
-const origin=process.env.TRAIL_TEST_ORIGIN||'http://127.0.0.1:3001';
+const origin=process.env.TRAIL_TEST_ORIGIN;
+if(!origin)throw Error('Use pnpm test:simulation, which starts an isolated server.');
 const iwer=fs.readFileSync(path.join(path.dirname(require.resolve('iwer')),'../build/iwer.min.js'),'utf8');
 
 // Table points the user touches, and where the hands rest between steps, in metres.
