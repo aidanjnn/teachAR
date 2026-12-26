@@ -17,6 +17,7 @@
     "vitest.config.ts",
     "playwright.config.ts",
     "apps/web/vite.config.ts",
+    "apps/web/vite.tutor-coach.config.ts",
     "scripts/**/*.ts",
     "tests/**/*.ts",
     "packages/*/test/**/*.ts",
