@@ -363,7 +363,7 @@ async function enterAR() {
         guide.cleanSave=!!guide.tutorial.save_position;guide.alignmentEnabled=$('palm-zones').checked;
         guide.instructions=$('tutorial-instructions').value.split('\n').map(s=>s.trim().slice(0,240));
       }
-      panelNeedsPlace=true;guide.begin(tutorialMode?'home':undefined);if(tutorialMode)guide.nextEntry=null;
+      panelNeedsPlace=true;guide.begin(tutorialMode?'home':undefined);
       renderer.xr.getReferenceSpace().addEventListener('reset',()=>{spatial?.reset();panelNeedsPlace=true;if(tutorialMode){guide.trackingOriginChanged();tell(guide.note||guide.problem);}else{guide.reset();tell('Tracking space changed. Mark the workspace again.');}});
       await setAuto(false).catch(()=>tell('Server unavailable. Local hand guidance still works.'));
       return;

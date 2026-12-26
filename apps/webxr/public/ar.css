@@ -24,17 +24,10 @@ button:disabled {opacity:.45} details p {font-size:20px} #stop {margin-left:12px
 .tutorial-page h1 {font-size:clamp(2.5rem,6vw,4.5rem);line-height:1.04;letter-spacing:-.035em;margin:1rem 0;}
 .tutorial-page .panel {display:block;border:1px solid #3a5b55;border-radius:24px;padding:clamp(18px,3vw,32px);background:#142924;}
 .tutorial-page h2 {margin-top:0;letter-spacing:-.025em;}
-.tutorial-page .save-banner {padding:18px 22px;border-left:3px solid #96ebd1;background:#203d34;border-radius:0 14px 14px 0;}
-.assist-options {padding:22px;margin:24px 0;border:1px solid #52776d;border-radius:16px;background:#0f211e;}
-.assist-options label {display:block;font-weight:600;}
-.assist-options p {font-size:18px;line-height:1.55;color:#b5ccc4;margin:10px 0 24px;}
-.assist-options p:last-child {margin-bottom:0;}
 .tutorial-page #enter {background:#a3f0d9;color:#102a22;border-radius:16px;font-weight:700;}
 .tutorial-page #download-tutorial,.tutorial-page #export-motion,.tutorial-page #download-diagnostics {background:transparent;color:#b4d6c9;border:1px solid #52776d;font-size:18px;}
 
 .tutorial-page [hidden]{display:none!important}
-.trail-header{display:flex;gap:20px;align-items:center;flex-wrap:wrap;color:#adc9be;margin-bottom:26px;font-size:15px}
-.trail-logo{font-size:23px;letter-spacing:.25em;color:#e2fff4;text-decoration:none;font-weight:700}
 #shell-save{margin-left:auto;font-size:13px}
 .trail-nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
 .trail-nav button{color:#e4f4ef;background:transparent;border:1px solid #45675a;font-size:16px;min-height:46px;padding:8px 18px}
@@ -44,12 +37,10 @@ button:disabled {opacity:.45} details p {font-size:20px} #stop {margin-left:12px
 .trail-choices button{text-align:left;border-radius:24px;min-height:230px;padding:28px;background:#203d33;color:#eef9f2;border:1px solid #416859;display:flex;flex-direction:column;gap:14px}
 .trail-choices button:hover{background:#2c5142}.trail-choices strong{font-size:27px}.trail-choices span:not(.choice-mark){font-size:18px;color:#bed3c8}.choice-mark{font-size:30px;color:#a5efd6}
 .tutorial-page #continue-draft{font-size:16px;background:transparent;color:#b8e3d0;border:1px solid #456f5d}
-.launch-panel{display:flex;align-items:center;gap:32px;justify-content:space-between;border-top:1px solid #3c5c4f;padding:28px 0;margin:18px 0}
-.launch-panel h2{font-size:24px;margin:8px 0}.launch-panel p{font-size:16px;color:#afcdbd}.launch-panel #enter{width:auto;min-width:240px;font-size:21px}
-.tutorial-page .quiet{font-size:17px;color:#b4cfc1}.setup-choice{display:block;margin:18px 0}
+.tutorial-page .quiet{font-size:17px;color:#b4cfc1}
 .tutorial-page details.panel{padding:22px}.tutorial-page summary{font-size:19px;min-height:36px}
 .library-item{display:flex;justify-content:space-between;gap:22px;align-items:center;padding:24px 0;border-bottom:1px solid #3c5c4f}.library-item strong{font-size:24px}.library-item p{font-size:16px;color:#b9d3c5;margin:8px 0}.library-item button{min-width:150px}
-@media(max-width:650px){.trail-choices{grid-template-columns:1fr}.trail-choices button{min-height:190px}.launch-panel{display:block}.launch-panel #enter{width:100%;margin-top:15px}.library-item{display:block}.library-item button{width:100%}#shell-save{margin-left:0}.tutorial-page .panel{padding:20px}}
+@media(max-width:650px){.trail-choices{grid-template-columns:1fr}.trail-choices button{min-height:190px}.library-item{display:block}.library-item button{width:100%}#shell-save{margin-left:0}.tutorial-page .panel{padding:20px}}
 
 .coach-panel .badge{display:inline-block;padding:4px 12px;border-radius:999px;background:#2b4841;color:#dffff0;font-size:14px;letter-spacing:.06em;text-transform:uppercase;vertical-align:middle}
 .coach-panel .badge[data-mode=live],.coach-panel .badge[data-mode=listening]{background:#abead5;color:#153a2f}

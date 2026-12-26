@@ -9,9 +9,6 @@ export function mountTutorialShell(guide,{isActive,tell}){
  function show(next){
   route=next;document.querySelectorAll('[data-screen]').forEach(e=>e.hidden=e.dataset.screen!==next);
   document.querySelectorAll('[data-route]').forEach(e=>e.setAttribute('aria-current',e.dataset.route===next?'page':'false'));
-  guide.nextEntry=next==='create'?'create':'home';
-  $('launch-title').textContent=next==='create'?'Continue creating in AR.':'Enter your spatial workshop.';
-  $('launch-help').textContent=next==='create'?'Enter AR to place your workspace and record a movement.':'Choose Create or Follow inside AR. Your recordings stay on this browser.';
   if(next==='library')void library();
  }
  async function library(){
@@ -36,13 +33,13 @@ export function mountTutorialShell(guide,{isActive,tell}){
  $('selected-delete-cancel').onclick=()=>{$('delete-tutorial-confirm').hidden=true;};
  $('selected-delete-confirm').onclick=()=>run(async()=>{await guide.removeTutorial();if(guide.problem)throw Error(guide.problem);$('delete-tutorial-confirm').hidden=true;show('library');});
  $('selected-edit').onclick=()=>run(()=>show('review'));
- $('selected-follow').onclick=()=>run(()=>{show('home');$('launch-title').textContent='Follow inside AR';$('launch-help').textContent='Enter AR, open Library and choose your tutorial, then Follow to place its workspace.';$('enter').scrollIntoView({block:'center'});});
+ $('selected-follow').onclick=()=>run(()=>{show('home');tell('Enter AR, open Library and choose your tutorial, then Follow to place its workspace.');$('enter').scrollIntoView({block:'center'});});
  $('create-tutorial').onclick=()=>run(async()=>{await guide.replaceTutorial(newTutorial(`Tutorial ${new Date().toLocaleDateString()}`));$('tutorial-instructions').value='';show('create');});
  $('ready-create').onclick=()=>run(async()=>{
   const next=structuredClone(guide.tutorial);next.title=$('tutorial-title').value.trim()||'Untitled tutorial';
   const layout=$('tutorial-setup').value.trim()||'Use the same size materials and starting orientation. Mark A at the near-left corner of the work area, then B along its near edge to the right.';
   if(next.setup!==layout)next.steps.forEach(s=>{s.reviewed=false;s.acceptance=null;});next.setup=layout;next.revision++;
-  await guide.replaceTutorial(next);guide.nextEntry='create';$('setup-status').textContent='Setup saved. Choose Enter the experience below.';$('enter').scrollIntoView({behavior:'smooth',block:'center'});
+  await guide.replaceTutorial(next);$('setup-status').textContent='Setup saved. Choose Enter the experience below.';$('enter').scrollIntoView({behavior:'smooth',block:'center'});
  });
  const updateAppearance=()=>{applyAppearance(guide.appearance);$('appearance-toggle').textContent=`Appearance: ${guide.appearance.theme==='light'?'Warm gray':'Charcoal'}`;$('event-sounds').textContent=`Event sounds: ${guide.appearance.sound?'On':'Off'}`;$('event-sounds').setAttribute('aria-pressed',String(guide.appearance.sound));};
  $('appearance-toggle').onclick=()=>{guide.appearance.theme=guide.appearance.theme==='light'?'charcoal':'light';updateAppearance();};
@@ -50,6 +47,6 @@ export function mountTutorialShell(guide,{isActive,tell}){
  enhanceSelects();updateAppearance();
  const previous=guide.onChange;guide.onChange=()=>{previous?.();updateAppearance();$('shell-save').textContent=guide.savedMessage;$('continue-draft').hidden=!guide.tutorial.steps.length;if(route==='library')void library();};
  const synthetic=$('load-synthetic').onclick;$('load-synthetic').onclick=()=>{show('review');synthetic();};
- guide.ux=true;guide.mode='home';guide.nextEntry='home';guide.onChange();show('home');
+ guide.ux=true;guide.mode='home';guide.onChange();show('home');
  return {show};
 }

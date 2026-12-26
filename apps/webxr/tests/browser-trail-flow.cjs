@@ -83,7 +83,7 @@ if(a.mode!=='save-home')fail('Create must begin with save-position setup');
  });
  require('node:fs').writeFileSync('/tmp/trail-new-hud.png',Buffer.from((await page.evaluate(()=>window.trailNewHud)).split(',')[1],'base64'));
  await page.reload();await page.locator('#browser-tools').evaluate(e=>e.open=true);await page.locator('[data-route=library]').first().click();await page.waitForFunction(()=>document.querySelectorAll('.library-item').length===2);
- await page.screenshot({path:'/tmp/trail-library-new.png',fullPage:true});await page.locator('.library-item').filter({hasText:'Recorded movement test'}).getByRole('button',{name:'Open tutorial'}).click();await page.locator('#selected-follow').click();await page.waitForFunction(()=>document.querySelector('#launch-title').textContent==='Follow inside AR');
+ await page.screenshot({path:'/tmp/trail-library-new.png',fullPage:true});await page.locator('.library-item').filter({hasText:'Recorded movement test'}).getByRole('button',{name:'Open tutorial'}).click();await page.locator('#selected-follow').click();await page.waitForFunction(()=>document.querySelector('#notice').textContent.startsWith('Enter AR, open Library'));
  await page.locator('[data-route=home]').click();await page.screenshot({path:'/tmp/trail-home-new.png',fullPage:true});
  await page.setViewportSize({width:375,height:950});await page.screenshot({path:'/tmp/trail-home-mobile.png',fullPage:true});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  // Upgrade the actual old IndexedDB shape in a fresh browser profile.
