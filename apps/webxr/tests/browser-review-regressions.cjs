@@ -99,6 +99,93 @@ const assert=require('node:assert/strict');
     await page.locator('#save-step-edits').click();
     await page.waitForFunction(()=>document.querySelector('#review-status').textContent.includes('Required left hand is missing'));
     assert.match(await page.locator('#authoring-status').innerText(),/^DRAFT/);
+    // Headset findings: every action below is reachable from the visible controls.
+    const headset=await page.evaluate(async()=>{
+      const THREE=await import('/vendor/three.module.js');
+      const {TutorialGuide}=await import('/tutorial-guide.mjs');
+      const {finishTutorial}=await import('/tutorial-core.mjs');
+      const {syntheticTutorial}=await import('/tutorial-review.mjs');
+      const {saveTutorial,wasTutorialDeleted}=await import('/tutorial-store.mjs');
+      const failures=[],check=(condition,message)=>{if(!condition)failures.push(message);};
+      const ready=()=>{const t=syntheticTutorial();t.steps.forEach(s=>{s.guide_hands='both';s.reviewed=true;});return finishTutorial(t);};
+      const make=(options={})=>{const g=new TutorialGuide({speak:()=>{},exit:()=>{},writeTutorial:async()=>{},...options});g.attach(new THREE.Scene());g.begin('home');g.tutorial=ready();return g;};
+      const place=g=>{g.start=[0,1,0];g.end=[.5,1,0];g.setWorkspace();};
+      const settle=()=>new Promise(resolve=>setTimeout(resolve,0));
+      const session={visibilityState:'visible',inputSources:[]};
+
+      // Watching from the menu must start the ghost, and Resume must bring narration back.
+      const allowed=[],watch=make({audioPlayer:{stop(){},sync:(player,ok)=>allowed.push(ok)}});let time=performance.now();
+      const tick=()=>{time+=40;watch.tick({},session,{},time);};
+      place(watch);watch.startLearning();tick();watch.action('learn-options');watch.action('watch-demo');tick();tick();
+      check(watch.player.time>0&&!watch.gatePaused,'Watch demonstration stayed paused');
+      watch.followStyle='guided';watch.action('restart-follow');watch.action('learn-options');watch.action('watch-demo');tick();
+      check(allowed.at(-1),'Guided Watch demonstration was silent');
+      watch.action('settings');watch.action('settings-back');watch.action('replay');tick();
+      check(!watch.player.paused&&allowed.at(-1),'Resumed Watch demonstration was silent');
+
+      // Without a placed workspace a photo or guide-line countdown can never finish.
+      for(const id of ['verify','cue']){
+        const g=make();g.action('edit-current');g.player.index=1;g.action('review-options');g.action(id);
+        check(!g.pending&&g.mode==='start',`${id} without a workspace hung on a countdown`);
+        place(g);g.action('placement-ready');check(g.mode==='review-step'&&g.player.index===1,`${id} placement lost the step under review`);
+      }
+
+      const replacing=make();replacing.action('edit-current');replacing.action('review-options');replacing.action('hand');replacing.action('setup-ready');
+      place(replacing);replacing.action('redo-placement');place(replacing);replacing.action('placement-ready');
+      replacing.mode='capture';replacing.frames=structuredClone(replacing.tutorial.steps[0].frames);replacing.action('primary');
+      check(replacing.tutorial.steps.length===2,'Marking again turned a replacement into an extra step');
+
+      for(const path of [['settings','voice-open','settings','settings-back'],['voice-open','settings','voice-open','voice-back'],['settings','boundary-help','voice-open','voice-back']]){
+        const g=make();place(g);g.startLearning();path.forEach(id=>g.action(id));
+        check(g.mode==='learn',`${path.join(' > ')} did not return to the task`);
+      }
+
+      // Losing the viewer pose for one frame hides the guide; it must not strand a waiting screen.
+      let rejectSnapshot;const assist=make({snapshot:()=>new Promise((_,reject)=>rejectSnapshot=reject)});
+      assist.mode='setup-follow';assist.action('assist-placement');await settle();
+      for(const id of ['settings','voice-open']){assist.action(id);check(assist.mode==='assisting-placement',`${id} covered a pending visual setup`);assist.mode='assisting-placement';}
+      assist.hide();rejectSnapshot(Error('Camera or session changed.'));await settle();
+      check(assist.mode==='setup-follow'&&assist.problem==='Camera or session changed.','Interrupted photo stayed on its waiting screen');
+      const photo=document.createElement('canvas');photo.width=photo.height=8;
+      const nativeFetch=globalThis.fetch;let respond;globalThis.fetch=()=>new Promise(resolve=>respond=resolve);
+      assist.snapshot=async()=>({image:photo.toDataURL('image/jpeg'),captured_at:new Date().toISOString()});
+      assist.wasHidden=false;assist.action('assist-placement');await settle();assist.hide();
+      respond(new Response(JSON.stringify({status:'suggested',note:'',landmarks:[{label:'Left',uv:[0,0]},{label:'Right',uv:[1,1]}]})));for(let i=0;i<50&&assist.mode==='assisting-placement';i++)await settle();globalThis.fetch=nativeFetch;
+      check(assist.mode==='setup-follow'&&assist.problem.includes('interrupted'),'Interrupted suggestions stayed on their waiting screen');
+      const stored=ready();await saveTutorial(stored);
+      const opening=make();await opening.openLibrary();opening.libraryIndex=opening.library.findIndex(t=>t.id===stored.id);
+      opening.instructions=['Other one','Other two','Other three'];
+      const opened=opening.openSelected();opening.hide();await opened;
+      check(opening.mode==='tutorial-detail'&&opening.tutorial.id===stored.id,'Interrupted open stayed on its loading screen');
+      check(!opening.instructions.length,'Opened tutorial kept another tutorial’s instructions');
+      const left=make();await left.openLibrary();const leaving=left.openSelected();left.action('home');await leaving;
+      check(left.mode==='home','A late open replaced Home');
+      const removing=make();removing.tutorial=structuredClone(stored);removing.mode='confirm-delete';
+      const removed=removing.removeTutorial();removing.hide();await removed;
+      check(removing.mode==='library'&&removing.tutorial.id!==stored.id&&await wasTutorialDeleted(stored.id),'Interrupted delete kept the deleted tutorial open');
+
+      // A failed save must not block opening the library or freeing space afterwards.
+      let full=true;const recovered=make({writeTutorial:async tutorial=>{if(full)throw Error('Disk full');await saveTutorial(tutorial);}});
+      await recovered.persist().catch(()=>{});full=false;recovered.activeSession=false;const next=ready();await recovered.replaceTutorial(next);
+      recovered.begin('home');await recovered.openLibrary();check(recovered.mode==='library','An old failed save blocked the library');
+      full=true;await recovered.persist().catch(()=>{});await recovered.removeTutorial();
+      check(await wasTutorialDeleted(next.id)&&recovered.mode==='library'&&recovered.saveStatus!=='failed','A failed save blocked deleting the stored tutorial');
+
+      const homeward=make();place(homeward);homeward.stepByStep=homeward.fluidCapture=true;homeward.mode='capture';homeward.frames=[{t:0,left:null,right:null}];
+      homeward.action('home');homeward.action('home-save');check(homeward.mode==='capture-paused','A too-short take was accepted');
+      homeward.frames=structuredClone(homeward.tutorial.steps[0].frames);homeward.recordElapsed=3000;
+      homeward.narrator={take:{},finish:async()=>{throw Error('x'.repeat(300));},pause(){}};
+      homeward.action('primary');await Promise.all([...homeward.segmentJobs]);
+      check(homeward.mode==='step-ready','A rejected Save & Home sent the next saved step Home');
+      check(homeward.tutorial.steps.at(-1).narration_issue.length===240,'A long narration error would make the draft unreadable');
+      let failWrite;const finishing=make({writeTutorial:()=>new Promise((_,reject)=>failWrite=reject)});finishing.mode='author';
+      const finish=finishing.finishAuthoring();await settle();finishing.action('home');failWrite(Error('Disk full'));await finish;
+      check(finishing.mode==='author'&&!finishing.homeAfterSave,'A failed finish kept a pending Home');
+      place(finishing);finishing.mode='author';const moved=finishing.finishAuthoring();await settle();finishing.trackingOriginChanged();failWrite(Error('Disk full'));await moved;
+      finishing.action('primary');check(finishing.mode==='setup-new','Recording reused a placement from before the tracking reset');
+      return failures;
+    });
+    assert.deepEqual(headset,[]);
     assert.deepEqual(errors,[]);console.log('PASS review regressions',result);
   }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1);});

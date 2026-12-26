@@ -77,7 +77,7 @@ export class TutorialGuide extends HandGuide {
       }
       this.onChange?.();
     }catch(e){
-      if(this.takeGeneration===generation){this.autoPolishController=null;this.autoPolishProgress=null;this.mode=returnMode;if(returnMode==='review-step'){const index=this.player?.index||0;this.player=new TutorialPlayer(this.tutorial.steps);this.player.index=index;this.player.paused=true;}this.problem=this.saveStatus==='failed'?this.savedMessage:e.message;this.onChange?.();}
+      if(this.takeGeneration===generation){this.autoPolishController=null;this.autoPolishProgress=null;this.homeAfterSave=false;this.mode=returnMode;if(returnMode==='review-step'){const index=this.player?.index||0;this.player=new TutorialPlayer(this.tutorial.steps);this.player.index=index;this.player.paused=true;}this.problem=this.saveStatus==='failed'?this.savedMessage:e.message;this.onChange?.();}
     }
   }
   commitStep(step,index){
@@ -123,7 +123,7 @@ export class TutorialGuide extends HandGuide {
     if(!final&&!this.stepByStep){try{this.narrator?.begin();if(this.mode==='capture-paused')this.narrator?.pause();}catch(e){this.takeNarrationIssue=e.message.slice(0,240);this.problem=e.message;this.mode='capture-paused';}}
     const job=(async()=>{
       let narration=null,issue=hasAudio?null:step.narration_issue||null;
-      try{narration=await audio;}catch(e){issue=e.message;}
+      try{narration=await audio;}catch(e){issue=e.message.slice(0,240);}
       // Accepted segments outlive the next unfinished take and XR session.
       // A replaced tutorial/step must never receive a late result.
       if(tutorial!==this.tutorial||!tutorial.steps.includes(step))return;
@@ -153,7 +153,7 @@ export class TutorialGuide extends HandGuide {
     if(this.segmenter.armed||!this.tutorial.steps.length){if(!this.sealFluidSegment(true))return;}
     else {this.frames=[];this.narrator?.cancel();}
     this.mode='saving';const generation=this.takeGeneration;
-    this.saveTask=(async()=>{await Promise.all([...this.segmentJobs]);if(generation!==this.takeGeneration)return;if(this.saveStatus==='failed'){this.mode='author';return;}this.mode='author';await this.finishAuthoring();})();
+    this.saveTask=(async()=>{await Promise.all([...this.segmentJobs]);if(generation!==this.takeGeneration)return;if(this.saveStatus==='failed'){this.homeAfterSave=false;this.mode='author';return;}this.mode='author';await this.finishAuthoring();})();
   }
   async finishNarratedStep(step,index,cutoff=null){
     const generation=this.takeGeneration;this.mode='saving';
@@ -173,7 +173,7 @@ export class TutorialGuide extends HandGuide {
     // Persist first: a storage failure must leave the current tutorial intact.
     await this.saveQueue.catch(()=>{});
     if(new TextEncoder().encode(JSON.stringify(next)).byteLength>MAX_FILE_BYTES)throw Error('Tutorial exceeds the 48 MB limit.');
-    await this.writeTutorial(next,this.persistedVersion);this.persistedVersion=draftVersion(next);
+    await this.writeTutorial(next,this.persistedVersion);this.persistedVersion=draftVersion(next);this.saveQueue=Promise.resolve();
     if(next.id!==this.tutorial.id)this.events=[];
     this.reset();this.tutorial=next;this.saveStatus='saved';this.notify('saved','Saved on this device');this.savedMessage=`${next.steps.length} steps saved on this device.`;this.onChange?.();
   }
@@ -225,7 +225,7 @@ export class TutorialGuide extends HandGuide {
   trackingOriginChanged(){
     const mode=this.mode;
     if(this.hasUnfinishedTake()){this.narrator?.pause();this.mode='capture-paused';this.pending=null;this.placementLost=true;this.problem='Tracking space changed. Save this take or discard it, then place the workspace again.';this.hideAssistance();return;}
-    if(['saving','saving-step','saving-tutorial','polishing-tutorial'].includes(mode)){this.homeAfterSave=true;return;}
+    if(['saving','saving-step','saving-tutorial','polishing-tutorial'].includes(mode)){this.homeAfterSave=true;this.placementLost=true;return;}
     this.reset();this.mode=['home','library','loading-library','tutorial-detail','settings','voice','voice-help','create-intro'].includes(mode)?'home':'tutorial-detail';
     this.note=this.mode==='home'?'Choose Create or Library.':'Workspace moved. Choose Play or Edit to place this tutorial again.';
   }
@@ -263,32 +263,36 @@ export class TutorialGuide extends HandGuide {
   libraryItems(){return filterLibrary(this.library,this.libraryQuery,this.libraryFilter);}
   async openSelected(){
     const id=this.libraryItems()[this.libraryIndex]?.id;if(!id)return;
-    const epoch=++this.epoch;this.mode='loading-library';
-    try{await Promise.all([...this.segmentJobs]);const next=validateTutorial(await findTutorial(id));if(this.epoch!==epoch||!this.activeSession)return;
+    const generation=this.takeGeneration;this.epoch++;this.mode='loading-library';
+    // hide() also bumps the epoch; only a reset or another screen abandons this open.
+    const current=()=>this.takeGeneration===generation&&this.mode==='loading-library'&&this.activeSession;
+    try{await Promise.all([...this.segmentJobs]);const next=validateTutorial(await findTutorial(id));if(!current())return;
       await this.saveQueue;await this.writeTutorial(next,this.persistedVersion);this.persistedVersion=draftVersion(next);
-      if(this.epoch!==epoch||!this.activeSession)return;
-      this.reset();this.tutorial=next;this.saveStatus='saved';this.savedMessage=`${next.steps.length} steps saved on this device.`;this.fluidCapture=!next.save_position;this.intent=next.completion?'follow':'create';this.mode='tutorial-detail';this.cleanSave=!!next.save_position;this.onChange?.();
-    }catch(e){if(this.epoch===epoch){this.mode='home';this.problem=e.message;}}
+      if(!current())return;
+      this.reset();this.tutorial=next;this.instructions=[];this.saveStatus='saved';this.savedMessage=`${next.steps.length} steps saved on this device.`;this.fluidCapture=!next.save_position;this.intent=next.completion?'follow':'create';this.mode='tutorial-detail';this.cleanSave=!!next.save_position;this.onChange?.();
+    }catch(e){if(current()){this.mode='home';this.problem=e.message;}}
   }
   async assistPlacement(){
-    const mode=this.mode,tutorial=this.tutorial;let epoch=++this.epoch;this.mode='assisting-placement';this.problem='';
+    const mode=this.mode,tutorial=this.tutorial,generation=this.takeGeneration;this.epoch++;this.mode='assisting-placement';this.problem='';
+    const current=()=>this.takeGeneration===generation&&this.mode==='assisting-placement'&&this.tutorial===tutorial;
     try{
       await this.media?.camera?.();
-      if(!this.activeSession||this.mode!=='assisting-placement'||this.tutorial!==tutorial)return;
-      epoch=++this.epoch;
+      if(!current())return;
+      const epoch=++this.epoch;
       const reference=validateReference(await this.snapshot());
       const saved=tutorial.workspace_reference;
       const response=await fetch('/api/workspace/landmarks',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},signal:AbortSignal.timeout(20000),body:JSON.stringify({consent:true,image:reference.image,...(saved?{reference:{image:saved.image,landmarks:saved.landmarks}}:{})})});
       const body=await response.json();if(!response.ok)throw Error(body.message||'Visual setup unavailable.');
       const result=validateLandmarks(body);
-      if(this.epoch!==epoch||!this.activeSession||this.tutorial!==tutorial)return;
+      if(!current())return;
+      if(this.epoch!==epoch)throw Error('Visual setup was interrupted. Try again.');
       this.placementSuggestion={...reference,...result};this.mode='landmark-preview';this.assistReturn=mode;
       const image=new Image();image.onload=()=>{if(this.epoch!==epoch||this.mode!=='landmark-preview')return;
         const c=this.photoCanvas.getContext('2d');c.drawImage(image,0,0,640,480);
         result.landmarks.forEach((p,i)=>{const x=p.uv[0]*640,y=p.uv[1]*480;c.fillStyle='#b5f0db';c.strokeStyle='#172321';c.lineWidth=4;c.beginPath();c.arc(x,y,17,0,Math.PI*2);c.fill();c.stroke();c.fillStyle='#172321';c.font='bold 20px sans-serif';c.textAlign='center';c.fillText(i?'B':'A',x,y+7);});
         this.photoTexture.needsUpdate=true;this.photoPanel.visible=true;this.onPlacementPreview?.();
       };image.src=reference.image;
-    }catch(e){if(this.epoch===epoch){this.mode=mode;this.problem=e.message;}}
+    }catch(e){if(current()){this.mode=mode;this.problem=e.message;}}
   }
   async acceptLandmarks(){
     if(!this.placementSuggestion||this.mode!=='landmark-preview')return;
@@ -303,18 +307,19 @@ export class TutorialGuide extends HandGuide {
     this.photoPanel.visible=false;this.mode=this.assistReturn||'setup-follow';this.action('setup-ready');
   }
   async renameTutorial(title){
-    title=String(title||'').trim().slice(0,120);if(!title||this.renameBusy)return;this.renameBusy=true;
+    title=String(title||'').trim().slice(0,120);if(!title||this.renameBusy)return;this.renameBusy=true;this.problem='';
     const before=this.tutorial,next=structuredClone(before);next.title=title;next.revision++;
     if(next.completion)next.completion.revision=next.revision;
     try{await this.persist(next);if(this.tutorial===before){this.tutorial=next;this.problem='';this.onChange?.();}}
     catch(e){this.problem=e.message;}finally{this.renameBusy=false;}
   }
   async removeTutorial(){
-    const target=structuredClone(this.tutorial),epoch=++this.epoch;this.mode='loading-library';
-    try{await this.saveQueue;await deleteTutorial(target.id,target.revision);if(this.tutorial.id===target.id)this.persistedVersion=null;
-      if(this.epoch!==epoch||this.tutorial.id!==target.id)return;
-      this.reset();this.tutorial=newTutorial();await this.openLibrary();this.notify('saved','Tutorial deleted');}
-    catch(e){if(this.epoch===epoch){this.mode='tutorial-detail';this.problem=e.message;}}
+    const target=structuredClone(this.tutorial),generation=this.takeGeneration;this.epoch++;this.mode='loading-library';this.problem='';
+    // deleteTutorial checks the stored revision, so an earlier failed save need not block it.
+    try{await this.saveQueue.catch(()=>{});await deleteTutorial(target.id,target.revision);if(this.tutorial.id===target.id)this.persistedVersion=null;
+      if(this.takeGeneration!==generation||this.tutorial.id!==target.id)return;
+      this.saveQueue=Promise.resolve();this.saveStatus='idle';this.reset();this.tutorial=newTutorial();await this.openLibrary();this.notify('saved','Tutorial deleted');}
+    catch(e){if(this.takeGeneration===generation){this.mode='tutorial-detail';this.problem=e.message;}}
   }
   hasUnfinishedTake(){
     const modes=[this.mode],returns={'boundary-help':this.helpReturn,settings:this.settingsReturn,voice:this.voiceReturn,'voice-help':this.voiceReturn};
@@ -364,10 +369,11 @@ export class TutorialGuide extends HandGuide {
       if(id==='polish-original'&&!this.polishBusy){this.player.step.instruction_voice=null;this.player.step.reviewed=false;this.player.step.acceptance=null;this.changed().catch(()=>{});this.mode='review-step';this.player.replay();return true;}
     }
     if(id==='voice-open'){
-      if(this.pending||this.mediaPending||['voice','voice-help'].includes(this.mode))return true;
+      if(this.pending||this.mediaPending||['voice','voice-help','loading-library','assisting-placement'].includes(this.mode))return true;
       if(this.mode==='capture'){this.action('replay');}
       if(this.mode==='learn'){this.gatePaused=true;this.practice?.pause();this.followEngine?.pause();this.audioPlayer?.stop();}
-      this.voiceReturn=this.mode;this.mode='voice';return true;
+      // Overlays return to the task, never to each other.
+      this.voiceReturn=['settings','boundary-help'].includes(this.mode)?this.settingsReturn:this.mode;this.mode='voice';return true;
     }
     if(id==='voice-help'){this.mode='voice-help';this.voiceHelpPage=0;return true;}
     if(id==='voice-help-next'){this.voiceHelpPage=((this.voiceHelpPage||0)+1)%3;return true;}
@@ -391,7 +397,7 @@ export class TutorialGuide extends HandGuide {
       }
     }
     if(id==='home-discard'){this.narrator?.cancel();this.reset();this.mode='home';return true;}
-    if(id==='home-save'){this.mode='capture-paused';this.homeAfterSave=true;this.action('primary');return true;}
+    if(id==='home-save'){this.mode='capture-paused';this.homeAfterSave=true;this.action('primary');if(this.mode==='capture-paused')this.homeAfterSave=false;return true;}
     if(id==='boundary-help'){this.helpReturn=this.mode;this.mode='boundary-help';return true;}
     if(id==='help-back'){this.mode=this.helpReturn||'home';return true;}
     if(id==='assist-placement'){void this.assistPlacement();return true;}
@@ -413,10 +419,10 @@ export class TutorialGuide extends HandGuide {
     if(id==='next-recording'){if(this.placementLost){this.reset();this.intent='create';this.mode='setup-new';}else{this.mode='author';this.action('primary');}return true;}
 
     if(id==='settings'){
-      if(this.pending||this.mediaPending)return true;
+      if(this.pending||this.mediaPending||['loading-library','assisting-placement'].includes(this.mode))return true;
       if(this.mode==='boundary-help'&&this.helpReturn==='settings'){this.mode='settings';return true;}
       if(this.mode==='capture'){this.mode='capture-paused';this.narrator?.pause();this.endpoint.interrupt();this.segmenter.interrupt();}
-      this.settingsReturn=this.mode;this.gatePaused=true;this.followEngine?.pause();this.practice?.pause();if(this.player)this.player.paused=true;this.audioPlayer?.stop();this.mode='settings';return true;
+      this.settingsReturn=['voice','voice-help'].includes(this.mode)?this.voiceReturn:this.mode;this.gatePaused=true;this.followEngine?.pause();this.practice?.pause();if(this.player)this.player.paused=true;this.audioPlayer?.stop();this.mode='settings';return true;
     }
     if(id==='settings-back'){this.mode=this.settingsReturn||'home';return true;}
     if(id==='theme'||id==='sound'){
@@ -492,7 +498,7 @@ export class TutorialGuide extends HandGuide {
       this.mode='start';return true;
     }
     if(id==='redo-placement'||id==='move-tutorial'){
-      const home=this.saveHomeWorld;this.intent=id==='move-tutorial'?'follow':this.intent;this.reset();this.saveHomeWorld=home;this.mode='start';return true;
+      const home=this.saveHomeWorld,replaceIndex=id==='redo-placement'?this.replaceIndex:null;this.intent=id==='move-tutorial'?'follow':this.intent;this.reset();this.saveHomeWorld=home;this.replaceIndex=replaceIndex;this.mode='start';return true;
     }
     if(id==='adjust-placement'){this.mode='adjust-placement';return true;}
     if(id==='placement-back'){this.mode='placement';return true;}
@@ -525,7 +531,7 @@ export class TutorialGuide extends HandGuide {
       else {const step=this.player.step;step.guide_hands=side;step.reviewed=false;step.acceptance=null;this.changed().catch(()=>{});this.mode='review-step';}return true;
     }
     if(id==='hands-back'){this.mode=this.handsReturn||'review-step';return true;}
-    if(id==='replay'&&this.mode==='review-step'&&!this.workspace){this.reviewIndex=this.player.index;this.intent='review';this.mode='start';return true;}
+    if((id==='replay'&&this.mode==='review-step'||['verify','cue'].includes(id)&&['review-step','review-options'].includes(this.mode))&&!this.workspace){this.reviewIndex=this.player.index;this.intent='review';this.mode='start';return true;}
     if(id==='review-options'){this.mode='review-options';this.player.paused=true;return true;}
     if(id==='review-back'){this.mode='review-step';return true;}
     if(['review-step','review-options'].includes(this.mode)&&id==='guide-hands'){
@@ -539,12 +545,12 @@ export class TutorialGuide extends HandGuide {
     if(id==='watch-next'){this.gatePaused=false;this.epoch++;this.audioPlayer?.stop();if(this.player.index+1<this.tutorial.steps.length){this.player.index++;this.showStep();}else{this.mode='finished';this.movementOnly=false;this.watchFinished=true;}return true;}
     if(id==='start-follow'){const ready=learningReadiness(this.tutorial);if(!ready.ready){this.problem=ready.message;return true;}this.reset();this.intent='follow';this.mode='setup-follow';return true;}
     if(id==='learn-options'){this.gatePaused=true;this.followEngine?.pause();this.practice?.pause();this.audioPlayer?.stop();this.mode='learn-options';return true;}
-    if(id==='watch-demo'&&this.mode==='learn-options'){this.mode='learn';this.watchOnly=true;this.coach?.onAttempt();this.player.replay();return true;}
+    if(id==='watch-demo'&&this.mode==='learn-options'){this.mode='learn';this.watchOnly=true;this.gatePaused=false;this.coach?.onAttempt();this.player.replay();return true;}
     if(id==='learn-back'){this.mode='learn';this.gatePaused=false;this.followEngine?.pause();this.practice?.pause();return true;}
     if(id==='restart-follow'){this.mode='learn';this.watchOnly=this.followStyle!=='guided';this.gatePaused=false;this.coach?.onAttempt();this.showStep();return true;}
     if(this.mode==='learn-options'&&['hand','removeCue'].includes(id)){this.mode='learn';return false;}
     if(this.mode==='learn'){
-      if(id==='watch-demo'){this.watchOnly=true;this.coach?.onAttempt();this.player.replay();this.audioPlayer?.stop();return true;}
+      if(id==='watch-demo'){this.watchOnly=true;this.gatePaused=false;this.coach?.onAttempt();this.player.replay();this.audioPlayer?.stop();return true;}
       if(id==='try-follow'){this.watchOnly=false;this.gatePaused=false;this.coach?.onAttempt();this.showStep();this.practice.ready();this.player.paused=true;return true;}
       if(id==='replay'&&this.watchOnly&&this.followStyle==='loop'){this.gatePaused=!this.gatePaused;this.player.paused=this.gatePaused;if(this.gatePaused)this.audioPlayer?.stop();this.loopAt=null;return true;}
       if(id==='replay'&&!this.watchOnly){this.gatePaused=!this.gatePaused;this.followEngine?.pause();this.practice?.pause();return true;}
@@ -686,7 +692,7 @@ export class TutorialGuide extends HandGuide {
         if(done){this.mode='finished';this.note='All steps self-confirmed. Task correctness has not been automatically checked.';this.speak(this.note);}
         else this.showStep();
       }
-      if(id==='replay'){const playing=!!this.audioPlayer?.node||!this.player.paused;this.player.paused=playing;this.player.audioPaused=playing;}
+      if(id==='replay'){const playing=!!this.audioPlayer?.node||!this.player.paused;this.player.paused=playing;this.player.audioPaused=playing;this.gatePaused=playing;}
       if(id==='hand'){this.watchOnly=this.followStyle!=='guided';this.gatePaused=false;this.player.previous();this.showStep();}
       if(id==='verify')this.player.replay();
     }
