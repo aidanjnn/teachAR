@@ -38,7 +38,7 @@ function writeMap(storage,map){try{storage?.setItem(GUIDE_MAP_KEY,JSON.stringify
  * it is loaded lazily from /vendor/trail-coach.js unless injected, so tests never touch the network or a microphone.
  */
 export function createTutorCoach({runtime=null,fetchImpl=(input,init)=>fetch(input,init),storage=globalThis.localStorage,audioSink=null,tell=()=>{},continuous=false,actionContext,onAction,getUserMedia}={}){
-  let api=null,loaded=runtime,attemptId=null,epoch=0,currentStep=null,captionAt=0,startGeneration=0,captionStreaming=false;
+  let api=null,loaded=runtime,attemptId=null,epoch=0,currentStep=null,captionAt=0,startGeneration=0,captionStreaming=false,stepIds=null;
   const state={mode:'idle',listenRequested:false,pairing:'unknown',role:null,grounded:false,reason:null,error:null,caption:'',tutorialId:null,tutorialRevision:null};
   const stateHandlers=new Set(),captionHandlers=new Set();
   const snapshot=()=>({...state});
@@ -113,7 +113,7 @@ export function createTutorCoach({runtime=null,fetchImpl=(input,init)=>fetch(inp
     const stepId=tutorial.steps.some(s=>s.id===currentStep.id)?currentStep.id:step.id;
     const context=coachContextFor(tutorial,guide,{runId:uuid(),attemptId,stepId,epoch});
     const created=rt.createCoach({context,fetchImpl,continuous,actionContext,onAction,getUserMedia,...(audioSink?{audioSink}:{})});
-    api=created;
+    api=created;stepIds=new Set(tutorial.steps.map(s=>s.id));
     created.onState(s=>{if(api!==created)return;state.mode=s.mode;state.listenRequested=!!s.listenRequested;emit();});
     created.onTranscript(entry=>{if(api!==created||entry.stale)return;caption(entry);});
     created.onAnswer(answer=>{if(api!==created)return;caption({role:'coach',delta:answer.answer,stepRevision:epoch,stale:false,source:answer.source||'text'});});
@@ -121,10 +121,20 @@ export function createTutorCoach({runtime=null,fetchImpl=(input,init)=>fetch(inp
     state.mode='connecting';emit();
     let mode='text';
     try{mode=await created.connect();}catch(e){if(api===created)state.error=e?.message||'Coach did not start.';}
-    if(api===created&&!cancelled()){state.mode=mode;emit();}
+    if(api===created&&!cancelled()){
+      // Without a live session nothing restarts the coach, so one for a tutorial no longer open is released here.
+      if(mode==='text'&&!stepIds.has(currentStep.id))stop();
+      else{state.mode=mode;emit();}
+    }
     return snapshot();
   }
-  function onStep(step,currentEpoch){epoch=currentEpoch;currentStep=step;api?.setStep(step.id,Math.max(0,Math.floor(currentEpoch||0)));}
+  function onStep(step,currentEpoch){
+    epoch=currentEpoch;currentStep=step;if(!api)return;
+    // After live voice drops, a text coach can outlive its tutorial; it must not answer for, or block, another one.
+    // A session still connecting is left alone: start() releases it if it fails, LiveVoiceControls restarts it if it connects.
+    if(!stepIds.has(step.id)){if(state.mode!=='connecting')stop();return;}
+    api.setStep(step.id,Math.max(0,Math.floor(currentEpoch||0)));
+  }
   function onAttempt(){if(!api)return;attemptId=uuid();api.setAttempt(attemptId);}
   function ask(){if(continuous&&api?.state.mode==='listening')return;api?.ask();}
   function askText(question){return api?api.askText(question):Promise.resolve(null);}

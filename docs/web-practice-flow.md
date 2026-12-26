@@ -19,7 +19,7 @@ This remains workspace-relative guidance. A new object location requires placeme
 - `public/tutorial-follow.mjs`: pure `TutorialPractice` phases (`preview`, `ready`, `practice`, `transition`, `complete`) and relaxed `TutorialFollower`. Owns movement timing, not network calls or object state.
 - `public/tutorial-guide.mjs`: existing session/action owner; renders preview, feeds fresh tracked hands, advances the player index and logs `movement_step_completed` with `kind: movement-only` and `physical_result: unverified`. Automatic transitions do not call `TutorialPlayer.confirm()`.
 - `public/tutorial-ui.mjs`: phase-specific copy and controls. Existing pause/repeat/menu affordances remain available.
-- `public/hand-guide.mjs`: smoother tapered 12-sided finger segments, separate translucent materials, filled palm and contour. Still procedural joint geometry, not anatomical mesh reconstruction. Tracking loss hides invalid hands.
+- `public/hand-guide.mjs`: skinned hand meshes driven by the recorded joints, with separate translucent materials. Not anatomical reconstruction. Tracking loss hides invalid hands.
 
 ## Next voice / OMNI / vision work
 

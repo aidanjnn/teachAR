@@ -6,6 +6,10 @@ the Quest Browser page (cast to the laptop for the audience), before Enter the e
 Quest 3S; a missing device is not a pass. Record results (commit, Horizon OS build, Quest Browser
 version, what was heard) the way `docs/device-check.md` asks, in a new `docs/validation.md`.
 
+> The checks below that press Ask coach in the headset, or expect the microphone to close after 10 s, predate
+> continuous listening. Start coach and Voice → Enable now keep the microphone open until stopped, hidden or
+> 10 minutes have passed; just speak instead of pressing Ask.
+
 ## Before you touch the headset
 
 - [ ] Laptop: `.env` has `AI_PROVIDER=openai`, a valid `OPENAI_API_KEY`, `ALLOW_USB_LOOPBACK=true`,
@@ -53,8 +57,6 @@ version, what was heard) the way `docs/device-check.md` asks, in a new `docs/val
   was still playing, the old answer went quiet at the step change and stayed quiet until you spoke.
 - [ ] Lift the headset slightly so hands are lost for a second, then continue → the coach did not
   reset; a follow-up question still answers for the current step.
-- [ ] Ask coach while the tutor is reading a step aloud → the browser voice pauses; after the coach
-  finishes, the held step text is read.
 - [ ] Pinch and drag the panel handle mid-practice → practice pauses; the coach still answers an Ask
   and the panel's Home button does not stop the coach session.
 - [ ] Say a long question of about 12 words → the whole question is transcribed (the mic window
@@ -62,8 +64,8 @@ version, what was heard) the way `docs/device-check.md` asks, in a new `docs/val
 
 ## Recovery
 
-- [ ] Take the headset off for 20 s, put it back on, Ask coach → still answers about the current
-  step. Exiting AR stops the coach on purpose; the card's badge returns to `idle`.
+- [ ] Take the headset off for 20 s, put it back on → voice is off; Voice → Enable, then ask → answers
+  about the current step. Exiting AR stops the coach on purpose; the card's badge returns to `idle`.
 - [ ] Exit AR (the coach stops with the session), press Start coach again → greeting again, a fresh
   session; Enter the experience keeps it.
 - [ ] Stop the laptop server while the coach is live → Ask coach still answers about the current
