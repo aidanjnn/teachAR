@@ -68,10 +68,5 @@ export class LiveVoiceControls {
    if(!['live','listening'].includes(result.mode)){this.active=false;this.state='off';this.message=result.error||'Live voice unavailable. Buttons and gestures still work.';}else{this.message='Live voice ready';this.timer=setTimeout(()=>this.stop('Voice session ended. Enable again to continue.'),600000);}
   }catch(e){if(generation===this.generation)this.stop(e.message);}
  }
- muteFor(ms){
-  // Local announcements already use cues while live voice is active. Hidden tabs
-  // stop the stream altogether rather than silently leaving a microphone open.
-  if(!this.visible())this.stop('Voice paused while the experience is hidden.');
- }
  stop(message='Voice off'){this.requested=false;this.generation++;this.matcher?.reset();this.recent=null;clearTimeout(this.timer);clearInterval(this.meterTimer);void this.meterContext?.close().catch(()=>{});this.meterContext=null;this.coach.stop();this.active=false;this.state='off';this.busy=false;this.inputLevel=0;this.message=message;}
 }
